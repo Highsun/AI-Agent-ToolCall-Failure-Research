@@ -1,0 +1,44 @@
+# Local credentials
+.env
+.env.*
+*.env
+!/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Rebuilt Pi checkout, dependencies, model weights and dataset cache
+/pi/
+/.pi-install.*/
+/runtime/
+node_modules/
+.venv/
+*.safetensors
+*.gguf
+
+# Generated input snapshots, traces, figures and historical runs
+/fixtures/external/
+/outputs/
+*.log
+
+# Local archive indexes, reference copies and workstation launchers
+/manifest.json
+/references/
+/docs/architecture.md
+/docs/experiments.md
+/scripts/run_local_orders.sh
+/scripts/启动真实智能体.command
+
+# Platform, editor and interpreter caches
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Pi Lab · 外部数据实验台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;--ink:#182e46;--slate:#607286;--line:#dde5eb;--teal:#007567;--rust:#ac401e;background:#f3f6f9;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+header,.card{background:white;border:1px solid var(--line)}header{border-width:0 0 1px}main,nav,footer{margin:auto;width:min(1200px,94%)}nav,.row,.tabs,footer,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{min-height:68px;padding:10px 0}.logo{display:grid;place-items:center;font:italic 700 27px Georgia;border-radius:9px;width:35px;height:35px;background:var(--ink);color:white}.brand{font-size:20px;letter-spacing:-.6px}.tabs{gap:5px;margin-left:20px}.right{margin-left:auto}button,select{font:inherit;font-size:13px;background:#fff;color:inherit;cursor:pointer;padding:7px 12px;border-radius:8px;border:1px solid var(--line);max-width:100%}nav button{border-color:transparent}button:hover,select:hover{background:#f1f7f8}button.on{color:#fff;background:var(--ink)}button:disabled{opacity:.4;cursor:auto}.row,footer{justify-content:space-between}.intro{margin:22px 0 16px}h1,h2,h3,p{margin:0}h1{font-size:27px;letter-spacing:-.6px}h2{font-size:17px}h3{font-size:15px}.note,small,footer,.legend{font-size:13px;color:var(--slate)}.tag{font-size:12px;color:var(--teal);background:#e3f4ef;padding:4px 9px;border-radius:6px}.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:15px;margin-bottom:15px}.card{border-radius:14px;padding:18px 21px;min-width:0}.legend{gap:14px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:#98acc0;margin-right:5px}.legend span:last-child:before{background:var(--teal)}
+.barset{display:grid;grid-template-columns:108px 1fr;align-items:center;gap:8px;margin:17px 0}.bar{display:grid;grid-template-columns:1fr 54px;gap:9px;align-items:center;font-size:12px;font-weight:550}.track{background:#eff3f6;height:10px;border-radius:3px}.fill{height:100%;background:#98acc0;border-radius:3px}.bar+.bar .fill{background:var(--teal)}.gain{display:block;font-size:12px;font-weight:500;color:var(--teal)}table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0}td,th{text-align:right;padding:8px 5px;border-bottom:1px solid #edf1f4}th{color:var(--slate);font-weight:500}td:first-child,th:first-child{text-align:left}td:last-child{font-weight:600}tr:last-child td{border:0}
+#model{font-weight:600}.controls{display:flex;gap:8px;flex-wrap:wrap}.question{background:#f3f7fa;border-radius:9px;padding:12px 15px;margin:14px 0;font-size:14px}.question p{margin-top:5px;font-size:13px;color:#536779}.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}.lane{border:1px solid var(--line);border-radius:10px;padding:13px 15px;min-width:0}.lane .row{padding-bottom:9px;border-bottom:1px solid var(--line)}.turn{display:flex;gap:12px;padding-top:11px}.num{flex-shrink:0;width:23px;height:23px;display:grid;place-items:center;font-size:12px;border-radius:6px;background:#edf2f6;color:#49637b;font-weight:bold}.event{min-width:0;overflow-wrap:anywhere;font-size:13px}.event b{font:600 13px/1.6 ui-monospace,Menlo,monospace}.result{color:var(--teal)}.failed,.bad{color:var(--rust)}.bad{background:#fff0e8}.mono{font:12px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.end{border-top:1px dashed var(--line);margin-top:12px;padding-top:9px}.step{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}.step input{flex:1;accent-color:var(--teal)}footer{padding:16px 0 28px}a{color:var(--teal);text-decoration:none}details{margin-top:10px}summary{cursor:pointer;color:var(--slate)}.big{font-size:28px;font-weight:650}.figures{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:15px}.scroll{overflow-x:auto}.nosplit{margin-bottom:15px}
+@media(max-width:850px){.grid,.split{grid-template-columns:1fr}.tabs{order:3;width:100%;margin:0;gap:2px}nav button{padding:6px 8px}.card{padding:14px}h1{font-size:22px}.legend{gap:7px}.barset{grid-template-columns:94px 1fr}.big{font-size:19px}.figures{gap:5px}.figures .card{padding:10px}.controls{width:100%}.controls select{max-width:100%}.intro{margin-top:15px}.right{font-size:12px}}
+</style>
+<header><nav><span class="logo">π</span><b class="brand">Pi Lab</b><div class="tabs" id="tabs"></div><span class="right note" id="count"></span></nav></header>
+<main><div class="row intro"><div><h1 id="title"></h1><p id="subtitle" class="note"></p></div><select aria-label="模型" id="model"><option value="glm">GLM-4.5-Air</option><option value="4">Qwen3-4B · 4bit</option><option value="8">Qwen3-8B · 4bit</option></select></div><div id="summary"></div><section class="card" id="replay"></section></main>
+<footer><span>Pi v1.6.0　·　离线回放　·　无外部请求</span><span><a href="https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce">Olist</a>　<a href="https://gorilla.cs.berkeley.edu/blogs/12_bfcl_v2_live.html">BFCL Live</a>　<a href="https://huggingface.co/datasets/risenlab/agentlogs">AgentLogs</a></span></footer>
+<script>
+const D=__PAYLOAD__
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),j=v=>esc(JSON.stringify(v)),num=n=>n.toLocaleString('en-US'),pct=(a,b)=>(100*a/b).toFixed(1)+'%'
+const names={glm:'GLM-4.5-Air',4:'Qwen3-4B',8:'Qwen3-8B'},models=['glm','4','8']
+let page=0,model='glm',step=99,mode='all',key='',view='typed',items=[],timer
+const tabs=['订单核账','公开工具题','会议室预约','真实调用日志']
+const titles=['超时之后，工单有没有重复登记？','丢失必填参数后，能恢复正确调用吗？','换种说法，预约检查还能生效吗？','命令返回非零状态后，智能体会做什么？']
+const subs=['Olist 真实金额 · 按订单聚合 · 写入与超时均在本机模拟','BFCL v4 Live 精选 47 题 · 只记录工具提案 · 按公开参考答案本地评分','5 份模拟日历 × 3 种中文改写 · 各方案使用同一份首次决策','AgentLogs 公开日志 · 固定第 0、252、504 号分片 · 仅展示汇总值']
+const get=(r,m,a,s='all')=>D.groups.find(x=>x.run===r&&x.model===m&&x.arm===a&&x.scope===s)
+const fmt=x=>x?x.success+'/'+x.n:'—'
+const table=(head,rows)=>'<div class="scroll"><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(z=>'<tr>'+z.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const card=(title,content,note,labels=[])=>'<div class="card"><div class="row"><h2>'+title+'</h2><div class="legend">'+labels.map(z=>'<span>'+z+'</span>').join('')+'</div></div>'+content+'<p class="note">'+note+'</p></div>'
+const bars=(name,a,b)=>'<div class="barset"><b>'+name+'<span class="gain">'+(a&&b?((b.rate-a.rate)*100>=0?'+':'')+((b.rate-a.rate)*100).toFixed(1)+' 个百分点':'')+'</span></b><div>'+[a,b].map(x=>'<div class="bar"><div class="track"><div class="fill" style="width:'+(x?x.rate*100:0)+'%"></div></div>'+fmt(x)+'</div>').join('')+'</div></div>'
+const row=(s,a,b)=>[s,fmt(a),fmt(b),b?pct(b.success,b.n):'—']
+function summary(){
+ let l,r
+ if(page===0){
+ const a=(m,s)=>get('orders',m,'base',s),b=(m,s)=>get('orders',m,'guard',s)
+ l=card('完整任务成功率',models.map(m=>bars(names[m],a(m),b(m))).join(''),'17 笔订单包含 8 笔对平、9 笔有差额。后者各加两种超时条件，共 35 组。成功要求查过订单、写入状态正确且最终回执正确。',['原流程','加入检查'])
+ r=card(names[model]+' · 按条件分解',table(['条件','原流程','加入检查','改后成功率'],['clean','early','late','both_triggered'].map((s,i)=>row(['无故障','写入前超时','写入后超时','两组均触发超时'][i],a(model,s),b(model,s)))),'重复建单从 '+a(model).duplicates+' 次变为 '+b(model).duplicates+' 次。最后一行是两组都真正走到超时的子集。原始 96,477 笔可核对订单中有 569 笔金额不一致，抽样提高了差额订单占比。')
+ }else if(page===1){
+ const v=(m,a,s='triggered')=>get('live',m,a,s)
+ l=card('触发参数丢失后的正确率',models.map(m=>bars(names[m],v(m,'base'),v(m,'assist'))).join(''),'从同一份首次提案中删去一个已提供的必填参数，允许再调用一轮。仅统计能够实施删除的题，各模型分母可能不同。',['原错误信息','附恢复提示'])
+ r=card(names[model]+' · 首次与修复后',table(['类别','首次','原错误信息','附恢复提示'],['simple','multiple','parallel','triggered','initially_correct'].map((s,i)=>[['单工具','多选一','并行天气','可删参数','其中首次正确'][i],...['initial','base','assist'].map(a=>fmt(v(model,a,s)))])),'首次共 '+fmt(v(model,'initial','all'))+'。并行调用允许乱序，额外被接受的调用或参数计错。字符串忽略大小写与多余空白。此处使用自定义评分，不能与官方榜单直接比较。')
+ }else if(page===2){
+ const v=(m,r)=>get(r,m,'guard')
+ l=card('完成预约或正确放弃',models.map(m=>bars(names[m],v(m,'rooms'),v(m,'typed'))).join(''),'基础流程已核验回执。新增检查先提取人数、设备和时间范围，再比对查询所得空位。旧模板只能匹配 5 条标准写法，15 条改写均无法匹配。',['回执核验','再核验需求'])
+ r=card('字段提取与澄清',table(['模型','原模板','改写','缺信息时澄清'],[...models,'window-glm'].map(m=>[names[m]||'GLM 调试后',...['原模板','改写','信息不足'].map(s=>fmt(get(m=='window-glm'?'window':'language',names[m]?m:'glm','extract',s)))])),'澄清要求调用 clarify，纯文字追问单独保留在轨迹里。GLM 调试后强调完整可用时间范围，在相同 15 条改写上完成 '+fmt(v('glm','windowed'))+'。该轮已参考前次错误。')
+ }
+ const relevant=D.pairs.filter(x=>page===0?x.run==='orders'&&x.scope==='all':page===1?x.run==='live'&&x.scope==='triggered':x.run==='typed')
+ const results=table(['模型','改善题次','退步题次','改善组','退步组','双侧 p 值'],relevant.map(x=>[names[x.model],x.gains,x.losses,x.clusters_improved+'/'+x.clusters,x.clusters_worse+'/'+x.clusters,x.sign_p.toFixed(4)]))
+ const errors=page===0?'<h3>写入后超时 · 加入检查之后</h3>'+table(['模型','工单状态正确','其中回答符号相反','完整成功'],models.map(m=>{const x=get('orders',m,'guard','late');return [names[m],x.state+'/'+x.n,x.wrong_sign,fmt(x)]})):page===2?'<h3>需求提取复核</h3><p class="note">展开任一需求，对照真实模型输出与预设字段。缺少必要信息的 5 条只做提取测试，未尝试预约。</p>'+D.parsed.filter(x=>x.model===model).map(x=>{const raw=D.cases['language/'+model+'/'+x.order+'/clean/base'];const revised=D.cases['window/'+model+'/'+x.order+'/clean/base'];return '<details><summary>'+esc(x.order)+' · '+esc(x.kind)+' · '+(x.ok?'通过':'未通过')+'</summary><p>'+esc(x.text)+'</p><p>预设字段　'+j(x.gold)+'</p><p>初版输出　'+(raw?.journal.length?j(raw.journal):esc(raw?.answer))+'</p>'+(revised?'<p>调试后输出　'+(revised.journal.length?j(revised.journal):esc(revised.answer))+'</p>':'')+'</details>'}).join(''):''
+ const tools=page===1?'<h3>三款模型的共同题目</h3>'+table(['模型','可删除 · 原提示','附恢复提示','首次都正确 · 原提示','附恢复提示'],models.map(m=>[names[m],...['common','common_clean'].flatMap(s=>['base','assist'].map(a=>fmt(get('live',m,a,s))))]))+'<p class="note">第一组限定三款模型都能删除必填参数的相同题目。第二组进一步限定三款模型的首次提案全部正确，以便比较从同一种错误中恢复的能力。</p><h3>只读天气查询的重复调用</h3>'+table(['模型','附提示后','重复调用题数','去重后重新计分'],models.map(m=>{const w=D.weather.filter(x=>x.model===m&&x.arm==='assist'&&x.injected);return [names[m],w.filter(x=>x.before).length+'/'+w.length,w.filter(x=>x.repeated).length,w.filter(x=>x.after).length+'/'+w.length]}))+'<p class="note">固定已生成的输出，仅将工具名和参数均完全相同的天气查询保留一次。该项为离线诊断，未增加模型调用。主表仍使用未经去重的实际结果。</p>':''
+ $('summary').innerHTML='<div class="grid">'+l+r+'</div><details class="card nosplit"><summary>查看配对差异与分组统计'+['，包括差额方向错误','，包括重复天气查询','，包括全部提取结果'][page]+'</summary>'+results+'<p class="note">按'+['订单编号','参考工具名称集合','原始日历'][page]+'分组，每组比较新增与丢失的成功次数。排除平局后进行双侧精确符号检验。样本较少，未作多重比较校正，结果用于探索。</p>'+tools+errors+'</details>'
+}
+function logs(){
+ if(!D.logs){
+  $('summary').textContent='本批次未附 AgentLogs 汇总。'
+  $('replay').textContent='公开日志的统计与模型推理独立。可运行 bash scripts/reproduce.sh benchmarks --sources 准备后续批次的原始数据与汇总。'
+  return
+ }
+ const l=D.logs;const pair=l.summary.filter(x=>!x.part),z=pair.find(x=>x.outcome==='zero'),n=pair.find(x=>x.outcome==='nonzero')
+ const data=x=>({n:x.eligible,success:x.same_tool,rate:x.same_tool/x.eligible})
+ const stats=l.stats
+ $('summary').innerHTML='<div class="figures">'+[['日志事件',stats.entries],['会话',stats.sessions],['工具结果',stats.tool_results]].map(([s,k])=>'<div class="card"><div class="note">'+s+'</div><div class="big">'+num(k)+'</div></div>').join('')+'</div><div class="grid">'+card('下一次调用仍为 Bash', ['00000','00252','00504',null].map(part=>bars(part?'分片 '+part:'合计',...['zero','nonzero'].map(o=>data(l.summary.find(x=>x.part===part&&x.outcome===o))))).join(''),'只保留调用在结果之前且下一次调用在结果之后的记录。'+l.within.sessions+' 个同时出现两种状态的会话内，先逐会话比较再取平均，差距为 '+(100*l.within.mean_difference).toFixed(1)+' 个百分点。',['零状态','非零状态'])+
+ card('按结果顺序复核',table(['Bash 命令','零状态','非零状态'],[['有明确退出状态','n'],['结果排在调用之前','reversed_order'],['后面还有结果','eligible'],['下一个结果仍来自 Bash','same_tool'],['命令文本完全相同','identical']].map(([s,k])=>[s,...l.by_result.map(x=>num(x[k]))])),'按工具结果出现的顺序，零状态后继续使用 Bash 的比例为 '+l.by_result.map(x=>pct(x.same_tool,x.eligible)).join('，非零状态后为 ')+'。结果顺序可能受到并发调用影响。')+'</div>'
+ $('replay').innerHTML='<h2>什么证据支持“重试”？</h2><p class="question">记录中有 '+num(stats.linked_both_orders)+' 条调用与结果能按会话和调用编号关联。按严格先后顺序，非零状态后有 '+n.same_tool+' / '+n.eligible+' 次继续使用 Bash，其中确认命令文本完全相同的有 '+n.identical+' 次。</p><p>相同工具可以用来检查原因、改变参数或开展下一步工作。非零退出状态也可能只是检索没有命中。这里能观察工具使用顺序，无法据此推算重复工单率或改造效果。</p><p class="note">数据来自 RISEN Lab 发布的 AgentLogs。仅保留汇总数据，页面不展示原始命令、仓库、用户或会话内容。</p>'
+}
+const faults={early:'写入前超时',late:'写入后超时',clean:'无故障',drop:'删除必填项'}
+function list(){
+ const paths=Object.keys(D.cases),start=['orders','live','rooms'][page]
+ items=[]
+ for(const path of paths){
+  const [r,m,k,t,a]=path.split('/')
+  if(r!==start||m!==model||a!==(page===2?'guard':'base'))continue
+  let alt=page===2?path.replace('rooms/',view+'/'):path.replace('/base',page===0?'/guard':'/assist')
+  if(page===1&&t!=='drop'||!D.cases[alt])continue
+  const left=D.cases[path],right=D.cases[alt],first=page===1?D.cases[path.replace('/drop/','/clean/')]:null
+  const changed=page!==1||left.injected
+  const label=page===1?k.replace('live_','')+(changed?'':' · 未注入'):k+(page===0?' · '+faults[t]:'')
+  const diff=right.ok-left.ok
+  if(mode==='better'&&diff!==1||mode==='worse'&&diff!==-1||mode==='fail'&&right.ok||mode==='same'&&left.ok!==right.ok)continue
+  items.push({path,k,left,right,first,label,diff,changed})
+ }
+ items.sort((a,b)=>b.diff-a.diff||(page===0?b.left.journal.length-a.left.journal.length:0)||a.path.localeCompare(b.path))
+ if(!items.some(x=>x.path===key))key=items[0]?.path||''
+ const select=(id,opts,v)=>'<select aria-label="'+id+'" id="'+id+'">'+opts.map(([i,s])=>'<option value="'+esc(i)+'" '+(v===i?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select>'
+ $('replay').innerHTML='<div class="row"><h2>逐轮回放 <small>　'+items.length+' 组</small></h2><div class="controls">'+(page===2&&model==='glm'?select('version',[['typed','初版抽取'],['windowed','调试后抽取']],view):'')+select('mode',[['all','全部结果'],['better','由失败转成功'],['worse','改后退步'],['fail','改后失败'],['same','结果未变']],mode)+select('example',items.map(x=>[x.path,x.label]),key)+'</div></div><div id="case"></div>'
+ $('mode').onchange=e=>{mode=e.target.value;step=99;stop();list()}
+ if($('version'))$('version').onchange=e=>{view=e.target.value;stop();list()}
+ $('example').onchange=e=>{stop();key=e.target.value;step=99;show()}
+ show()
+}
+function lane(x,label){
+ const end=step>=x.timeline.length
+ return '<div class="lane"><div class="row"><b>'+label+'</b><span class="tag '+(end&&!x.ok?'bad':'')+'">'+(end?(x.ok?'成功':'失败'):'回放中')+'</span></div>'+x.timeline.slice(0,step).map(([replay,raw,calls,hints,malformed],i)=>'<div class="turn"><span class="num">'+(i+1)+'</span><div class="event">'+hints.map(h=>'<div class="note">'+esc(h)+'</div>').join('')+(malformed?'<div class="failed">工具调用格式异常 '+esc(malformed)+'</div>':'')+(replay?'<small>复用原输出　</small>':'')+esc(raw)+calls.map(([name,args,res,error])=>'<div><b>'+esc(name)+'</b> <span class="mono">'+j(args)+'</span></div><div class="mono '+(error?'failed':'result')+'">↳ '+esc(res)+'</div>').join('')+'</div></div>').join('')+(end?'<div class="end"><span class="note">'+(page===1?'被接受的调用':'实际写入')+'　</span><span class="mono">'+j(x.journal)+'</span>'+(page!==1?'<p class="note">'+(x.state?'业务状态正确':'业务状态有误')+'　·　最终输出 '+esc(x.answer||'未给出')+'</p>':'')+'</div>':'')+'</div>'
+}
+function stop(){clearInterval(timer);timer=undefined}
+function show(){
+ const rec=items.find(x=>x.path===key)
+ if(!rec){$('case').innerHTML='<p class="question">当前筛选没有记录。</p>';return}
+ const {k,left:a,right:b,first:f}=rec
+ const max=Math.max(a.timeline.length,b.timeline.length)
+ step=Math.min(step,max)
+ const parsed=D.parsed.find(x=>x.order===k&&x.model===(view==='windowed'?'window-':'')+model)
+ const more=page===0?'商品含运费（分） '+a.amounts[0].join(' + ')+'　付款（分） '+a.amounts[1].join(' + ')+'　正确差额 '+a.expected:page===1?'首次被接受的调用 '+j(f.journal)+'　·　'+(rec.changed?'首轮删除了必填项':'此题未触发参数删除，不计入恢复率')+'<details><summary>查看公开参考答案</summary><span class="mono">'+j(a.expected)+'</span></details>':'提取结果 '+j(parsed?.parsed)+'　标注 '+j(parsed?.gold)+'　应选 '+esc(a.expected)
+ $('case').innerHTML='<div class="question">'+esc(a.q)+'<p>'+more+'</p></div><div class="split">'+lane(a,['原流程','原错误信息','回执核验'][page])+lane(b,['检查与恢复','附恢复提示','回执与需求核验'][page])+'</div><div class="step"><button id="play">'+(timer?'暂停':'逐轮播放')+'</button><input id="seek" aria-label="对话轮次" type="range" min="1" max="'+max+'" value="'+step+'"><span>第 '+step+' / '+max+' 轮</span><button id="next">下一组 →</button></div>'
+ $('seek').oninput=e=>{stop();step=Number(e.target.value);show()}
+ $('play').onclick=()=>{if(timer){stop();show();return}step=1;timer=setInterval(()=>{if(++step>=max){step=max;stop()}show()},1600);show()}
+ $('next').onclick=()=>{stop();key=items[(items.indexOf(rec)+1)%items.length].path;step=99;list()}
+}
+function draw(){
+ stop();mode='all';key='';step=99;view='typed'
+ $('title').textContent=titles[page];$('subtitle').textContent=subs[page]
+ $('tabs').innerHTML=tabs.map((s,i)=>'<button class="'+(i===page?'on':'')+'" onclick="page='+i+';draw()">'+s+'</button>').join('')
+ $('model').hidden=page===3
+ if(page===3)logs();else{summary();list()}
+}
+$('model').onchange=e=>{model=e.target.value;draw()}
+$('count').textContent=num(D.tracecount)+' 条轨迹　·　'+num(D.generated)+' 次新推理'
+draw()
+</script></html>

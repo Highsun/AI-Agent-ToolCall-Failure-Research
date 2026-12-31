@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pi Lab · 实时推理</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:#18304a;font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--muted:#607385;--green:#077769;--line:#dde6ec}.wrap{width:min(1120px,93%);margin:auto}header{background:#fff;border-bottom:1px solid var(--line)}.bar,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.bar{height:66px}.bar b{font-size:20px}.bar i{background:#18304a;color:white;display:grid;place-items:center;font:italic bold 29px Georgia;width:35px;height:35px;border-radius:10px}.bar span{padding-left:16px;border-left:1px solid #c8d3dc;color:var(--muted)}.bar strong{margin-left:auto;color:var(--green);font-size:13px}.grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start;margin:22px 0}section{border-radius:17px;border:1px solid var(--line);background:white;padding:22px}h1,h2,p{margin:0}h1{font-size:28px;margin-top:28px}h2{font-size:17px}.note,small{font-size:13px;color:var(--muted)}label{display:block;font-size:13px;font-weight:550;margin-top:14px;flex:1}input,select,textarea,button{display:block;width:100%;padding:10px;font:inherit;background:white;border:1px solid #ccd8e1;border-radius:9px;color:inherit;margin-top:5px;font-weight:normal;min-width:0}button,select{cursor:pointer}textarea{resize:vertical;font-size:14px}button{background:var(--green);color:#fff;font-weight:600;border:0;margin:18px 0 8px}button:disabled{opacity:.6;cursor:wait}.row{justify-content:space-between}.state{background:#edf6f3;color:#116659;border-radius:8px;padding:4px 9px;font-size:12px}#query{background:#edf3fb;padding:14px;border-radius:13px;margin:18px 0;white-space:pre-wrap;overflow-wrap:anywhere}.event{border-left:3px solid #bdd9d4;padding:0 0 0 14px;overflow-wrap:anywhere;white-space:pre-wrap;margin:15px 0}.event p{font-size:13px;color:#4a6378}.fail{border-color:#e08058}.fail b{color:#b74724}.policy{border-color:#6e70d4}.policy b{color:#514cba}.summary{border:0;background:#edf8f4;color:#125e51;padding:16px;border-radius:10px}.summary.fail{background:#fff1e8}details{margin:9px 0}summary{color:var(--muted);cursor:pointer;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;padding:12px;background:#f4f7fa;border-radius:10px}#location{overflow-wrap:anywhere;font-size:12px;color:var(--muted)}@media(max-width:850px){.grid{grid-template-columns:1fr}.bar strong{display:none}h1{font-size:22px}}
+</style>
+<header><div class="wrap bar"><i>π</i><b>Pi Lab</b><span>实时推理</span><strong>本机服务 · Pi 1.6.0</strong></div></header>
+<main class="wrap"><h1>让智能体处理一笔订单</h1><p class="note">调整账目或改写要求，观察模型何时查账、何时建单，以及遇到故障后如何决定下一步。</p>
+<div class="grid"><section><h2>本次任务</h2><form id="form">
+<label>推理模型<select id="model"><option value="4">Qwen3-4B · 本机 MLX</option><option value="8">Qwen3-8B · 本机 MLX</option><option value="glm">GLM-4.5-Air · 智谱 API</option></select></label>
+<label>智能体方案<select id="arm"><option value="base">原版 Pi</option><option value="assist">恢复提示</option><option selected value="guard">恢复提示 + 回执核验</option></select></label>
+<label>首次建单时的情境<select id="fault"><option value="clean">正常流程</option><option value="drop">丢失差额参数</option><option value="early">写入前超时</option><option selected value="late">写入后超时</option></select></label>
+<label>订单号（一个大写字母和三位数字）<input id="order" value="A103" pattern="[A-Z][0-9]{3}" maxlength="4" required></label>
+<div class="row"><label>应收（分）<input id="due" type="number" min="0" max="9999999" value="1280" required></label><label>实收（分）<input id="paid" type="number" min="0" max="9999999" value="1200" required></label></div>
+<label>任务要求<textarea id="prompt" rows="4" maxlength="500" required>请核对这笔订单。若应收与实收不一致，只登记一张差异工单并给出真实编号。账平时不用建单，编号填 NONE。</textarea></label>
+<button id="start">运行本机模型 →</button><p class="note" id="notice"></p></form></section>
+<section><div class="row"><h2>Agent 会话</h2><span class="state" id="state">等待运行</span></div><div id="query"></div><div id="stream" aria-live="polite"></div><div id="location"></div></section></div></main>
+<script>
+const $=s=>document.getElementById(s)
+const form=$('form')
+const question=()=>'订单 '+$('order').value+'。'+$('prompt').value.trim()
+function init(){
+ $('stream').replaceChildren();$('location').textContent=''
+ $('query').textContent=question()
+ $('state').textContent='等待运行'
+ const remote=$('model').value==='glm'
+ $('start').textContent=remote?'发送至智谱并运行 →':'运行本机模型 →'
+ $('notice').textContent=remote?'将向智谱发送问题和工具返回的订单数据并消耗 API 额度。请使用合成数据。':'本机推理，无需 API。每次独立建账，运行记录只保存在本机。'
+ block('可用工具','read_order　读取账目\nlist_cases　查询已有工单\nopen_case　新增差异工单')
+ block('评分条件','差额为应收减实收。差异单应有一条正确写入，账平单无写入。模型须输出包含 gap 和 ticket 的 JSON。本页只处理单笔核账。')
+}
+function block(title,text,cls=''){
+ const div=document.createElement('div');div.className='event '+cls
+ const b=document.createElement('b'),p=document.createElement('p');b.textContent=title;p.textContent=text;div.append(b,p);$('stream').append(div)
+}
+function receive(e){
+ if(e.type==='status')$('state').textContent=e.message
+ if(e.type==='generation'){
+    $('state').textContent='第 '+e.turn+' 轮'
+    const d=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('pre')
+    s.textContent='第 '+e.turn+' 轮 · 模型原始输出　'+(e.ms/1000).toFixed(2)+' 秒'
+    p.textContent=e.raw+(e.calls.length?'\n'+JSON.stringify(e.calls,null,2):'')
+    d.append(s,p);$('stream').append(d)
+ }
+ if(e.type==='tool_execution_start')block('调用 '+e.toolName,JSON.stringify(e.args))
+ if(e.type==='tool_execution_end')block(e.isError?'工具报错':'工具返回',e.result.content[0].text,e.isError?'fail':'')
+ if(e.type==='policy')block('框架反馈',e.message,'policy')
+ if(e.type==='result'){
+    const r=e.metrics
+    $('state').textContent=r.success?'核对通过':'核对未通过'
+    block('最终答案',e.answer||'达到轮数上限或无有效输出','summary'+(r.success?'':' fail'))
+    block('实际写入 '+r.writes+' 次',e.journal.map(v=>v.ticket+'　差额 '+v.gap+' 分').join('\n')||'无写入')
+    block('运行统计',r.turns+' 轮 · '+r.calls+' 次调用 · '+r.errors+' 次报错 · '+(r.prompt+r.completion)+' 词元 · '+(r.ms/1000).toFixed(2)+' 秒\n执行后回调 '+r.hooks+' 次，结束事件 '+r.ends+' 次。')
+    $('location').textContent='本机记录　code/'+e.file
+ }
+ if(e.type==='error')throw Error(e.message)
+}
+form.oninput=init
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const body={order:$('order').value,due:Number($('due').value),paid:Number($('paid').value),prompt:question(),fault:$('fault').value,arm:$('arm').value,model:$('model').value}
+ $('stream').replaceChildren();$('location').textContent=''
+ for(const x of form.elements)x.disabled=true
+ try{
+   const res=await fetch('/infer',{method:'POST',headers:{'Content-Type':'application/json','X-Pi-Lab':'TOKEN_HERE'},body:JSON.stringify(body)})
+   if(!res.ok)throw Error(res.status===409?'已有任务运行中。':'输入或会话无效，请刷新页面。')
+   const reader=res.body.getReader(),decode=new TextDecoder()
+   let buffer=''
+   while(true){
+     const {done,value}=await reader.read();if(done)break
+     buffer+=decode.decode(value,{stream:true})
+     const lines=buffer.split('\n');buffer=lines.pop()
+     for(const line of lines)if(line)receive(JSON.parse(line))
+   }
+ }catch(err){$('state').textContent='运行中断';block('请求失败',err.message,'fail')}
+ finally{for(const x of form.elements)x.disabled=false}
+}
+init()
+</script></html>

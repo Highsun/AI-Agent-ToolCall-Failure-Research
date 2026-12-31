@@ -1,0 +1,214 @@
+diff --git a/packages/agent/test/agent-loop.test.ts b/packages/agent/test/agent-loop.test.ts
+index acbf6e8..5d996a8 100644
+--- a/packages/agent/test/agent-loop.test.ts
++++ b/packages/agent/test/agent-loop.test.ts
+@@ -1,3 +1,4 @@
++import { readFileSync } from "node:fs";
+ import {
+ 	type AssistantMessage,
+ 	createAssistantMessageEventStream,
+@@ -8,6 +9,7 @@ import {
+ } from "@earendil-works/pi-ai";
+ import { arr, obj, str } from "@earendil-works/pi-schema";
+ import { describe, expect, it } from "vitest";
++import { createToolOutcomeObserver } from "../examples/course-tool-outcome-observer.ts";
+ import { agentLoop, agentLoopContinue, runAgentLoop, runToolCall } from "../src/agent-loop.ts";
+ import { setDefaultStreamFn } from "../src/index.ts";
+ import type {
+@@ -2355,3 +2357,125 @@ describe("runToolCall", () => {
+ 		expect(seen).toEqual([undefined, { value: "replaced" }, { value: "both" }, { value: "original" }]);
+ 	});
+ });
++
++interface CourseToolFixture {
++	prompt: string;
++	cases: {
++		name: string;
++		throwFromExecute: boolean;
++		calls: {
++			id: string;
++			arguments: Record<string, string>;
++			executes: boolean;
++			isError: boolean;
++			text: string;
++		}[];
++	}[];
++}
++
++describe("course tool outcome observer", () => {
++	const fixture = JSON.parse(
++		readFileSync(new URL("./fixtures/course-tool-outcomes.json", import.meta.url), "utf8"),
++	) as CourseToolFixture;
++
++	it.each(fixture.cases)("$name", async ({ name, throwFromExecute, calls }) => {
++		const observer = createToolOutcomeObserver();
++		const stages: { stage: string; toolCallId: string }[] = [];
++		const terminalEvents: Extract<AgentEvent, { type: "tool_execution_end" }>[] = [];
++		const modelRequests: ToolResultMessage[][] = [];
++		const schema = obj({ value: str() });
++		const tool: AgentTool<typeof schema, Record<string, never>> = {
++			name: "echo",
++			label: "Echo",
++			description: "Return the supplied value.",
++			parameters: schema,
++			async execute(toolCallId, { value }) {
++				stages.push({ stage: "execute", toolCallId });
++				if (throwFromExecute) throw new Error("fixture: echo failed");
++				return { content: [{ type: "text", text: value }], details: {} };
++			},
++		};
++		const context: AgentContext = { messages: [], tools: [tool] };
++		const config: AgentLoopConfig = {
++			model: createModel(),
++			convertToLlm: identityConverter,
++			toolExecution: "sequential",
++			async beforeToolCall({ toolCall }) {
++				stages.push({ stage: "beforeToolCall", toolCallId: toolCall.id });
++				return undefined;
++			},
++			async afterToolCall(hook, signal) {
++				stages.push({ stage: "afterToolCall", toolCallId: hook.toolCall.id });
++				return observer.afterToolCall?.(hook, signal);
++			},
++		};
++		const requests: AssistantMessage["content"] = calls.map(({ id, arguments: args }) => ({
++			type: "toolCall",
++			id,
++			name: tool.name,
++			arguments: args,
++		}));
++		await runAgentLoop(
++			[createUserMessage(fixture.prompt)],
++			context,
++			config,
++			(event) => {
++				if (event.type === "tool_execution_start") {
++					stages.push({ stage: event.type, toolCallId: event.toolCallId });
++				}
++				if (event.type === "tool_execution_end") {
++					stages.push({ stage: event.type, toolCallId: event.toolCallId });
++					terminalEvents.push(event);
++				}
++				if (event.type === "message_end" && event.message.role === "toolResult") {
++					stages.push({ stage: "toolResult message_end", toolCallId: event.message.toolCallId });
++				}
++				observer.observeEvent?.(event);
++			},
++			undefined,
++			(_model, llmContext) => {
++				const stopReason = modelRequests.length === 0 ? "toolUse" : "stop";
++				modelRequests.push(llmContext.messages.filter((message) => message.role === "toolResult"));
++				const stream = createAssistantMessageEventStream();
++				const content = stopReason === "toolUse" ? requests : [{ type: "text" as const, text: "done" }];
++				const message = createAssistantMessage(content, stopReason);
++				queueMicrotask(() => stream.push({ type: "done", reason: stopReason, message }));
++				return stream;
++			},
++		);
++
++		const expectedOutcomes = calls.map(({ id, isError }) => ({ toolCallId: id, toolName: tool.name, isError }));
++		const expectedStages = calls.flatMap(({ id, executes }) => {
++			const executionStages = executes ? ["beforeToolCall", "execute", "afterToolCall"] : [];
++			return ["tool_execution_start", ...executionStages, "tool_execution_end", "toolResult message_end"].map(
++				(stage) => ({
++					stage,
++					toolCallId: id,
++				}),
++			);
++		});
++		const observedTerminalOutcomes = terminalEvents.map(({ toolCallId, toolName, isError }) => ({
++			toolCallId,
++			toolName,
++			isError,
++		}));
++		const modelResults = modelRequests.map((results) =>
++			results.map(({ toolCallId, toolName, isError, content }) => ({ toolCallId, toolName, isError, content })),
++		);
++		console.log(
++			"COURSE_TOOL_TRACE " +
++				JSON.stringify({ name, requests, stages, terminalEvents, modelResults, observed: observer.outcomes }),
++		);
++
++		expect(stages).toEqual(expectedStages);
++		expect(observedTerminalOutcomes).toEqual(expectedOutcomes);
++		expect(modelResults).toEqual([
++			[],
++			expectedOutcomes.map((outcome, index) => ({
++				...outcome,
++				content: [{ type: "text", text: expect.stringContaining(calls[index].text) }],
++			})),
++		]);
++		expect(observer.outcomes).toEqual(expectedOutcomes);
++	});
++});
+diff --git a/packages/agent/examples/course-tool-outcome-observer.ts b/packages/agent/examples/course-tool-outcome-observer.ts
+new file mode 100644
+index 0000000..ed61620
+--- /dev/null
++++ b/packages/agent/examples/course-tool-outcome-observer.ts
+@@ -0,0 +1,25 @@
++import type { AgentEvent, AgentLoopConfig } from "../src/types.ts";
++
++interface ToolOutcome {
++	toolCallId: string;
++	toolName: string;
++	isError: boolean;
++}
++
++interface ToolOutcomeObserver {
++	readonly outcomes: readonly ToolOutcome[];
++	afterToolCall?: AgentLoopConfig["afterToolCall"];
++	observeEvent?: (event: AgentEvent) => void;
++}
++
++/** Collect outcomes for one agent loop. */
++export function createToolOutcomeObserver(): ToolOutcomeObserver {
++	const outcomes: ToolOutcome[] = [];
++	return {
++		outcomes,
++		async afterToolCall({ toolCall, isError }) {
++			outcomes.push({ toolCallId: toolCall.id, toolName: toolCall.name, isError });
++			return undefined;
++		},
++	};
++}
+diff --git a/packages/agent/test/fixtures/course-tool-outcomes.json b/packages/agent/test/fixtures/course-tool-outcomes.json
+new file mode 100644
+index 0000000..42b36bc
+--- /dev/null
++++ b/packages/agent/test/fixtures/course-tool-outcomes.json
+@@ -0,0 +1,34 @@
++{
++	"prompt": "Call the echo tool.",
++	"cases": [
++		{
++			"name": "valid argument",
++			"throwFromExecute": false,
++			"calls": [
++				{ "id": "echo-1", "arguments": { "value": "hello" }, "executes": true, "isError": false, "text": "hello" }
++			]
++		},
++		{
++			"name": "missing required argument",
++			"throwFromExecute": false,
++			"calls": [
++				{ "id": "echo-1", "arguments": {}, "executes": false, "isError": true, "text": "value" }
++			]
++		},
++		{
++			"name": "execution throws",
++			"throwFromExecute": true,
++			"calls": [
++				{ "id": "echo-1", "arguments": { "value": "hello" }, "executes": true, "isError": true, "text": "fixture: echo failed" }
++			]
++		},
++		{
++			"name": "mixed batch",
++			"throwFromExecute": false,
++			"calls": [
++				{ "id": "echo-1", "arguments": { "value": "hello" }, "executes": true, "isError": false, "text": "hello" },
++				{ "id": "echo-2", "arguments": {}, "executes": false, "isError": true, "text": "value" }
++			]
++		}
++	]
++}

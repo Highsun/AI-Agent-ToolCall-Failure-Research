@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+<title>Pi Lab · 真实模型实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--ink:#18304a;--green:#08796b;--orange:#b34019;--muted:#5e7186;--line:#dee6ec;color:var(--ink)}header{background:white;border-bottom:1px solid var(--line)}.wrap{margin:auto;width:min(1210px,94%)}.row,nav,.row2,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row,footer{justify-content:space-between}nav{min-height:67px}.pi{background:var(--ink);color:white;display:grid;place-items:center;font:italic bold 28px Georgia;width:35px;height:35px;border-radius:10px}.name{font-size:21px;letter-spacing:-.6px}.sub{margin-left:8px;padding-left:20px;border-left:1px solid #ccd5dd}.right{margin-left:auto}button,select{cursor:pointer;color:inherit;font:inherit;font-size:13px;font-weight:540;padding:7px 13px;border:1px solid var(--line);border-radius:9px;background:white}button:hover,select:hover{background:#e9f2f2}button.selected{background:var(--ink);border-color:var(--ink);color:white}.right,small,.note,.sub,footer{color:var(--muted);font-size:13px}.note{margin-top:10px}.top{margin:24px 0 18px}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-.6px}h2{font-size:17px}h3{font-size:15px}.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:17px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:19px 22px;box-shadow:0 2px 4px #22364f04}.track{height:11px;background:#edf1f5;border-radius:3px;overflow:hidden;flex-grow:1}.track i{display:block;height:100%;background:var(--color);border-radius:3px}.columns{display:grid;grid-template-columns:1fr 1.1fr 1.1fr .85fr;gap:14px;margin:18px 0 10px}.columns b{display:block;font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.4px;color:#153856}.columns small{font-size:12px}.columns div{border-left:1px solid var(--line);padding-left:14px}.columns div:first-child{border:0;padding:0}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;margin:12px 0;color:#51667c}.legend i{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--color);border-radius:2px}.bar{display:flex;gap:16px;align-items:center;width:100%;margin:3px 0;padding:6px 9px;border-color:transparent;text-align:left;font-size:13px}.bar.on{background:#f2f6f9}.bar>span{width:112px;flex-shrink:0}.bar em{display:block;font-style:normal;font-size:12px;color:var(--muted)}.bar>div{flex:1}.bar strong{font-size:12px;width:50px;text-align:right;font-variant-numeric:tabular-nums}.bars{display:flex;align-items:center;gap:10px;line-height:1.55}table{width:100%;font-size:13px;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}th{color:var(--muted);font-weight:500;background:#f5f8fa}th,td{padding:8px 7px;border-bottom:1px solid #e8edf1}th:first-child,td:first-child{text-align:left}td:first-child{font-weight:570}.table{overflow:auto}.diff{font-size:13px;line-height:1.7;padding:12px 15px;background:#eaf6f3;color:#16574f;border-radius:11px;margin:14px 0}.case{margin:17px 0 0}.case .grid{grid-template-columns:1fr 1fr}.query{margin:12px 0 15px;padding:13px 16px;border-radius:10px;background:#f0f4fa;color:#2d4b69}.case h3{font-size:16px}.detail{border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}.bad,.ok{color:var(--orange);background:#fff1e8;padding:2px 9px;border-radius:7px;font-size:12px}.ok{color:#08766a;background:#e5f6ef}.tool{margin:10px 0 4px;padding-left:12px;border-left:3px solid #a6d6cc;overflow-wrap:anywhere;font-size:13px}.tool.fail{border-color:#e07950}.tool .mono{font:12px/1.6 Menlo,monospace}.tool p{color:var(--muted);white-space:pre-wrap}.hint{font-size:12px;background:#f0f3ff;color:#474892;padding:8px 12px;margin:10px 0;border-radius:8px}.answer{padding:10px 12px;background:#f3f6f8;border-radius:9px;font-size:13px;margin:12px 0;overflow-wrap:anywhere}.answer code{white-space:pre-wrap}.tool .error{color:var(--orange)}summary{cursor:pointer;color:var(--muted);font-size:13px}pre{font-size:12px;max-height:310px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;padding:12px}footer{padding:21px 0}.block{margin-top:16px}.green{color:var(--green);font-weight:600}summary:hover{color:var(--green)}
+@media(max-width:1000px){.grid,.case .grid{grid-template-columns:minmax(0,1fr)}.wrap{max-width:740px}.top{margin:15px 0}nav{padding:10px 0}.right{display:none}}@media(max-width:540px){.panel{padding:14px}.columns{grid-template-columns:1fr 1fr}.columns div{border:0;padding:0}h1{font-size:22px}.row2{gap:6px}.bar>span{width:93px}.bar{gap:7px}.name{font-size:17px}.sub{font-size:12px;margin-left:0;padding-left:10px}button,select{padding:6px 8px}.detail{padding:11px}.legend{gap:8px}}
+</style>
+<header><nav class="wrap"><b class="pi">π</b><b class="name">Pi Lab</b><b class="sub">真实模型实验</b><span class="right" id="run"></span><button id="export">↓ 导出数据</button></nav></header>
+<main class="wrap">
+<div class="row top"><div><h1>工具超时后，智能体会重复建单吗？</h1><p class="note" style="margin-top:3px">三个模型处理同一批合成订单。答案、工单数量和写入金额必须同时正确。</p></div>
+<div class="row2"><button id="main">主实验</button><button id="holdout">新订单验证</button><select id="fault" aria-label="选择情境"><option value="all">全部情境</option><option value="clean">正常流程</option><option value="drop">参数丢失</option><option value="early">写入前超时</option><option value="late">写入后超时</option></select></div></div>
+<div class="grid">
+<section class="panel"><div class="row"><h2>任务成功率</h2><small>成功数 / 会话数</small></div><div class="legend" id="legend"></div><div id="bars"></div><p class="note">选择模型查看具体结果。两类超时均返回 ACK_TIMEOUT，只有写入后的超时会留下工单。</p></section>
+<section class="panel"><div class="row"><h2 id="model"></h2><select id="arm" aria-label="选择改造"></select></div><div class="columns" id="metrics"></div><div class="table"><table><thead><tr><th>方案</th><th>成功</th><th>重复建单</th><th>恢复 / 触发</th><th>耗时中位</th><th>平均词元</th></tr></thead><tbody id="detail"></tbody></table></div>
+<div class="diff" id="diff"></div><small id="hook"></small></section>
+</div>
+<section class="panel block"><div class="row"><h2>第几轮完成任务？</h2><small id="curveModel"></small></div>
+<div class="grid" style="align-items:center"><div><canvas id="chart" style="display:block;width:100%;height:178px" aria-label="每轮结束时累计完整成功率"></canvas><div class="legend" id="curveLegend"></div></div>
+<div><div class="table"><table><thead><tr><th>方案</th><th>工单状态正确</th><th>完整成功</th><th>状态正确但未交付</th></tr></thead><tbody id="states"></tbody></table></div><p class="note">横轴为模型轮数，纵轴为截至该轮已正确完成的任务占比。工单状态只看实际写入，完整成功还要求读取订单并正确返回差额和编号。重合的曲线可通过下方数值核对。</p></div></div></section>
+<section class="panel case">
+<div class="row"><div class="row2"><h2>逐轮对照</h2><span class="green" id="focus"></span></div><div class="row2"><select id="pick" aria-label="选择案例"></select><button id="next">下一例 →</button></div></div>
+<div id="query" class="query"></div><div class="grid" id="compare"></div>
+</section>
+<section class="panel block" hidden id="extra"><details><summary id="diag"></summary>
+<p class="note">这项追加检查只针对主实验中两个本地模型在第 6 轮仍返回工具请求的会话。将已执行的工具回执接回原上下文，允许模型再生成一次，不再执行工具。下表单独统计，主实验保留原成绩。</p>
+<div class="table"><table><thead><tr><th>模型</th><th>订单</th><th>情境</th><th>原工单状态</th><th>第 7 轮输出</th><th>追加后</th></tr></thead><tbody id="extRows"></tbody></table></div></details></section>
+<section class="panel block"><details><summary>查看实验条件、评分口径和数据来源</summary>
+<p class="note">主实验包含 8 笔差异订单的 4 种情境及 2 笔账平订单的正常情境。原版和恢复提示组交替先后执行。核验组根据主实验早期失败案例增设，包含提示、写入前检查和结束前的回执核验。新订单验证使用另外 4 笔差异订单，改写用户措辞，仅比较原版和核验组。</p>
+<p class="note">各会话最多 6 轮，每轮最多生成 192 个词元。关闭思考模式，本地用贪心解码，云端请求关闭采样。模型可读取订单、查询工单和新增工单。首次建单时按条件删除参数或模拟超时。恢复率只统计真正触发故障的任务。未尝试建单的失败仍然计入总成功率。重复建单按会话统计。错误记录比较来自同一次运行的两类观察入口。</p>
+<p class="note">Qwen3 采用 MLX 社区 4 位权重，使用 M3 Pro 依次推理并复用相同输入前缀。GLM 使用智谱在线服务。耗时包含推理和工具执行，排除加载权重，保留首轮预热；云端耗时含网络。词元为各轮完整输入和输出之和，含重复前缀。不同模型的分词方式有差异。每个条件运行一次，同一订单的多个情境相关，结果仅适用于这些任务。</p>
+<p class="note" id="usage"></p></details></section>
+<footer><span>Pi v1.6.0　/　faac585　·　真实推理记录离线回放</span><span>原始数据　批次目录下的 trace/real/</span></footer></main>
+<script>
+const data=/*DATA*/
+const $=s=>document.getElementById(s)
+const names={glm:'GLM-4.5-Air','4':'Qwen3-4B','8':'Qwen3-8B'},arms={base:'原版',assist:'恢复提示',guard:'提示 + 核验'},faults={clean:'正常流程',drop:'参数丢失',early:'写入前超时',late:'写入后超时'}
+const colors={base:'#8395a9',assist:'#6264cb',guard:'#068675'}
+const reasons={no_read:'未读取订单',duplicate:'重复建单',missing_write:'未建单',wrong_write:'写入内容错误',limit:'未完成作答',format:'格式不符',wrong_answer:'答案有误',ok:'成功'}
+let split='main',model='glm',arm='guard',fault='all',choices=[]
+const safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const percent=v=>(100*v).toFixed(1)+'%'
+const num=n=>n.toLocaleString('zh-CN')
+const get=(m,a)=>data.groups.find(g=>g.model===m&&g.split===split&&g.fault===fault&&g.arm===a)
+const fmt=x=>JSON.stringify(x,null,2)
+function render(){
+  for(const s of ['main','holdout'])$(s).classList.toggle('selected',split===s)
+  const variants=Object.keys(arms).filter(a=>get(model,a))
+  if(!variants.includes(arm))arm='guard'
+  $('arm').replaceChildren(...variants.filter(a=>a!=='base').map(a=>new Option(arms[a],a)))
+  $('arm').value=arm
+  $('model').textContent=names[model]
+  draw()
+  $('legend').innerHTML=variants.map(a=>'<span><i style="--color:'+colors[a]+'"></i>'+arms[a]+'</span>').join('')
+  $('bars').replaceChildren()
+  for(const m of ['glm','4','8']){
+    const btn=document.createElement('button')
+    btn.className='bar'+(m===model?' on':'')
+    btn.innerHTML='<span>'+names[m]+'<em>'+(m==='glm'?'智谱 API':'MLX · 4 bit')+'</em></span><div>'+variants.map(a=>{
+      const g=get(m,a)
+      if(!g)return ''
+      return '<div class="bars"><div class="track"><i style="--color:'+colors[a]+';width:'+g.success*100/g.n+'%"></i></div><strong>'+g.success+' / '+g.n+'</strong></div>'
+    }).join('')+'</div>'
+    btn.onclick=()=>{model=m;render()}
+    $('bars').append(btn)
+  }
+  const g=get(model,arm),r=get(model,'base'),p=data.pairs.find(x=>x.model===model&&x.arm===arm&&x.ref==='base'&&x.split===split&&x.fault===fault)
+  $('metrics').innerHTML=[['成功率',percent(g.success/g.n)],['重复建单',g.dups+' 次'],['工具调用',g.calls+' 次'],['平均轮数',(data.cases.filter(c=>c.model===model&&c.arm===arm&&c.split===split&&(fault==='all'||c.fault===fault)).reduce((v,c)=>v+c.turns,0)/g.n).toFixed(1)]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
+  $('detail').innerHTML=variants.map(a=>{const v=get(model,a);return '<tr><td style="color:'+colors[a]+'">'+arms[a]+'</td><td>'+v.success+'/'+v.n+'</td><td>'+v.dups+'</td><td>'+(v.injected?v.recovered+'/'+v.injected:'—')+'</td><td>'+v.seconds.toFixed(2)+' s</td><td>'+num(Math.round(v.tokens/v.n))+'</td></tr>'}).join('')
+  $('diff').textContent='与原版逐项配对，'+p.win+' 项由失败转为成功，'+p.loss+' 项由成功转为失败，'+p.tie+' 项成败未变。'
+  $('hook').textContent='当前方案的执行后回调覆盖 '+g.hooks+'/'+g.calls+' 次调用，结束事件覆盖 '+g.ends+'/'+g.calls+' 次。'
+  const match=c=>c.model===model&&c.split===split&&(fault==='all'||c.fault===fault)
+  const current=data.cases.filter(c=>match(c)&&c.arm===arm)
+  choices=data.cases.filter(c=>match(c)&&c.arm==='base').map(b=>[b,current.find(c=>c.order===b.order&&c.fault===b.fault)]).filter(c=>c[1])
+  const rank=([x,y])=>Number(x.duplicate)*8+Number(!x.success&&y.success)*4+Number(x.fault==='late')*2+Number(!y.success)
+  choices.sort((a,b)=>rank(b)-rank(a))
+  $('pick').replaceChildren(...choices.map(([b,v],i)=>new Option(b.order+' · '+faults[b.fault]+'　'+(b.success?'✓':'×')+' → '+(v.success?'✓':'×'),i)))
+  inspect()
+}
+function draw(){
+  const c=$('chart'),w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1
+  c.width=w*r;c.height=h*r
+  const x=i=>42+(w-58)*i/6,y=v=>h-26-(h-40)*v
+  const ctx=c.getContext('2d');ctx.scale(r,r);ctx.font='11px -apple-system,sans-serif'
+  ctx.textAlign='right'
+  for(let i=0;i<=4;i++){
+    ctx.fillStyle='#607487';ctx.fillText(i*25+'%',34,y(i/4)+4)
+    ctx.fillStyle='#e2e9ef';ctx.fillRect(x(0),y(i/4),w-58,1)
+  }
+  ctx.textAlign='center';ctx.fillStyle='#607487'
+  for(let i=0;i<=6;i++)ctx.fillText(i,x(i),h-6)
+  $('states').replaceChildren();$('curveLegend').replaceChildren()
+  $('curveModel').textContent=names[model]+'　·　'+(faults[fault]||'全部情境')
+  for(const [j,a] of Object.keys(arms).entries()){
+    const g=get(model,a)
+    if(!g)continue
+    const group=data.cases.filter(v=>v.model===model&&v.arm===a&&v.split===split&&(fault==='all'||v.fault===fault))
+    const points=Array.from({length:7},(_,i)=>group.filter(v=>v.success&&v.turns<=i).length)
+    ctx.strokeStyle=ctx.fillStyle=colors[a];ctx.lineWidth=2.5;ctx.setLineDash([[],[6,4],[3,2]][j])
+    ctx.beginPath();points.forEach((v,i)=>ctx.lineTo(x(i),y(v/g.n)));ctx.stroke();ctx.setLineDash([])
+    points.forEach((v,i)=>{ctx.beginPath();ctx.arc(x(i),y(v/g.n),4-j,0,Math.PI*2);ctx.fill()})
+    $('curveLegend').insertAdjacentHTML('beforeend','<span><i style="--color:'+colors[a]+'"></i>'+arms[a]+'　'+points.slice(1).join(' / ')+'</span>')
+    $('states').insertAdjacentHTML('beforeend','<tr><td style="color:'+colors[a]+'">'+arms[a]+'</td><td>'+g.state+'/'+g.n+'</td><td>'+g.success+'/'+g.n+'</td><td>'+(g.state-g.success)+'</td></tr>')
+  }
+}
+window.addEventListener('resize',draw)
+function card(c){
+  const html=c.steps.map((step,i)=>{
+    let part=step.notes.map(text=>'<div class="hint">'+safe(text.split('[恢复建议] ').at(-1))+'</div>').join('')
+    for(const e of step.events.filter(e=>e.type==='tool_execution_start')){
+      const end=step.events.find(v=>v.type==='tool_execution_end'&&v.toolCallId===e.toolCallId)
+      const val=end.result.content[0].text
+      part+='<div class="tool '+(end.isError?'fail':'')+'"><small>第 '+(i+1)+' 轮　</small><b class="mono">'+safe(e.toolName)+' '+safe(JSON.stringify(e.args))+'</b><p class="'+(end.isError?'error':'')+'">'+safe(val)+'</p></div>'
+    }
+    if(!step.events.length&&i<c.steps.length-1)part+='<div class="tool"><small>第 '+(i+1)+' 轮 · 提前作答</small><p>'+safe(step.raw)+'</p></div>'
+    return part
+  }).join('')
+  return '<section class="detail"><div class="row"><h3>'+arms[c.arm]+'</h3><span class="'+(c.success?'ok':'bad')+'">'+reasons[c.cause]+'</span></div><small>'+c.turns+' 轮　'+(c.ms/1000).toFixed(2)+' 秒　'+num(c.tokens)+' 词元　实际写入 '+c.writes+' 次</small>'+html+
+    '<div class="answer">模型最终输出<br><code>'+safe(c.answer||'达到轮数上限或未返回答案')+'</code></div><p>写入回执　'+(c.journal.map(x=>safe(x.ticket)+'（'+x.gap+' 分）').join('、')||'无')+'</p><details class="block"><summary>逐轮模型输出、参数与工具事件</summary><pre>'+safe(c.source+'\n'+fmt(c.steps))+'</pre></details></section>'
+}
+function inspect(){
+  const pair=choices[$('pick').selectedIndex]
+  if(!pair)return
+  const c=pair[0]
+  $('focus').textContent=names[model]+'　/　'+faults[c.fault]
+  $('query').textContent=c.question+'　应收 '+c.due+' 分，实收 '+c.paid+' 分，正确差额 '+(c.due-c.paid)+' 分。'
+  $('compare').innerHTML=pair.map(card).join('')
+}
+$('run').textContent=num(data.cases.length)+' 次真实会话　·　离线查看'
+$('usage').textContent='智谱 API 的 usage.total_tokens 合计 '+num(data.billed)+'。右上角导出全部会话指标。主实验与验证集分别统计。'
+$('arm').onchange=e=>{arm=e.target.value;render()}
+$('fault').onchange=e=>{fault=e.target.value;render()}
+$('pick').onchange=inspect
+$('next').onclick=()=>{$('pick').selectedIndex=($('pick').selectedIndex+1)%choices.length;inspect()}
+for(const s of ['main','holdout'])$(s).onclick=()=>{split=s;render()}
+$('export').onclick=()=>{
+ const columns=Object.keys(data.cases[0]).filter(x=>!['journal','steps','answer','question'].includes(x))
+ const text=[columns.join(','),...data.cases.map(r=>columns.map(k=>'"'+String(r[k]??'').replaceAll('"','""')+'"').join(','))].join('\r\n')
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));link.download='pi-models.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+if(data.extra.length){
+  $('extra').hidden=false
+  $('diag').textContent='追加检查　·　多给一轮作答机会，'+data.extra.length+' 个受轮数限制的会话中有 '+data.extra.filter(a=>a.success).length+' 个通过'
+  $('extRows').innerHTML=data.extra.map(a=>'<tr><td>'+names[a.model]+'</td><td>'+a.order+'</td><td>'+faults[a.fault]+'</td><td>'+(a.prior_state?'正确':'错误')+'</td><td>'+safe(a.output)+'</td><td>'+(a.success?'通过':'未通过')+'</td></tr>').join('')
+}
+render()
+</script></html>

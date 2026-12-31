@@ -1,0 +1,815 @@
+diff --git a/packages/coding-agent/examples/extensions/course-tool-audit.ts b/packages/coding-agent/examples/extensions/course-tool-audit.ts
+new file mode 100644
+index 0000000..9479d4f
+--- /dev/null
++++ b/packages/coding-agent/examples/extensions/course-tool-audit.ts
+@@ -0,0 +1,107 @@
++/**
++ * Audit direct model calls in a completed Pi turn. Load with -e and use /tool-audit.
++ * Results are scoped to the most recent tool-bearing turn; arguments and output text are excluded.
++ */
++import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
++
++export interface AuditRow {
++	id: string;
++	tool: string;
++	requestIndex: number;
++	endIndex: number | null;
++	executed: boolean | null;
++	error: boolean | null;
++	entryId: string | null;
++	status: "matched" | "incomplete" | "ambiguous" | "conflict";
++}
++
++interface End {
++	id: string;
++	tool: string;
++	error: boolean;
++	executed: boolean;
++}
++
++// Preserve duplicate IDs explicitly instead of silently picking the last one.
++function indexById<T extends { id: string }>(items: T[]) {
++	const byId = new Map<string, T | null>();
++	for (const item of items) byId.set(item.id, byId.has(item.id) ? null : item);
++	return byId;
++}
++
++export function installAudit(pi: ExtensionAPI, onBatch: (rows: AuditRow[]) => void) {
++	const ends: End[] = [];
++	pi.on("turn_start", () => {
++		ends.length = 0;
++	});
++	pi.on("tool_execution_end", (event) => {
++		if (event.parentToolCallId !== undefined) return;
++		ends.push({
++			id: event.toolCallId,
++			tool: event.toolName,
++			error: event.isError,
++			executed: event.durationMs !== undefined,
++		});
++	});
++	pi.on("turn_end", (event, ctx) => {
++		if (event.message.role !== "assistant") return;
++		const calls = event.message.content.filter((part) => part.type === "toolCall");
++		if (!calls.length) return;
++		const stored = event.toolResultEntryIds.flatMap((entryId) => {
++			const entry = ctx.sessionManager.getEntry(entryId);
++			if (entry?.type !== "message" || entry.message.role !== "toolResult") return [];
++			const result = entry.message;
++			return [{ entryId, id: result.toolCallId, error: result.isError, tool: result.toolName }];
++		});
++		// A missing entry must never shift the identity of a later sibling.
++		const requests = indexById(calls);
++		const completed = indexById(ends.map((end, index) => ({ ...end, index })));
++		const entries = indexById(stored);
++		const rows = calls.map((call, requestIndex): AuditRow => {
++			const id = call.id;
++			const ambiguous = requests.get(id) === null || completed.get(id) === null || entries.get(id) === null;
++			const end = ambiguous ? undefined : completed.get(id);
++			const record = ambiguous ? undefined : entries.get(id);
++			let status: AuditRow["status"] = "matched";
++			if (ambiguous) status = "ambiguous";
++			else if (!end || !record) status = "incomplete";
++			else if (end.tool !== call.name || record.tool !== call.name || record.error !== end.error)
++				status = "conflict";
++			return {
++				id,
++				tool: call.name,
++				requestIndex,
++				endIndex: end?.index ?? null,
++				executed: end?.executed ?? null,
++				error: end?.error ?? null,
++				entryId: record?.entryId ?? null,
++				status,
++			};
++		});
++		onBatch(rows);
++	});
++}
++
++export default function toolAudit(pi: ExtensionAPI) {
++	let latest: AuditRow[] = [];
++	pi.on("session_start", () => {
++		latest = [];
++	});
++	pi.on("agent_start", () => {
++		latest = [];
++	});
++	installAudit(pi, (rows) => {
++		latest = rows;
++	});
++	pi.registerCommand("tool-audit", {
++		description: "Inspect execution, completion order and session entries for the latest tool turn",
++		handler: async (_args, ctx) => {
++			const lines = latest.map((row) => {
++				const outcome = row.error === null ? "unknown" : row.error ? "error" : "ok";
++				const finish = row.endIndex === null ? "?" : row.endIndex + 1;
++				return `#${row.requestIndex + 1} ${row.tool} [${row.id}] executed=${row.executed ?? "?"} end=#${finish} ${outcome} entry=${row.entryId ?? "?"} ${row.status}`;
++			});
++			ctx.ui.notify(lines.join("\n") || "No completed tool turn in the current run.", "info");
++		},
++	});
++}
+diff --git a/packages/coding-agent/test/suite/course-tool-study.test.ts b/packages/coding-agent/test/suite/course-tool-study.test.ts
+new file mode 100644
+index 0000000..0fcf516
+--- /dev/null
++++ b/packages/coding-agent/test/suite/course-tool-study.test.ts
+@@ -0,0 +1,566 @@
++import { appendFileSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import type { AgentTool } from "@earendil-works/pi-agent-core";
++import { fauxAssistantMessage, fauxToolCall, type JsonObject, type ToolResultMessage } from "@earendil-works/pi-ai";
++import { Type } from "typebox";
++import { describe, expect, it } from "vitest";
++import toolAudit, { type AuditRow, installAudit } from "../../examples/extensions/course-tool-audit.ts";
++import { SessionManager } from "../../src/core/session-manager.ts";
++import { createHarness, createTestUiContext, getMessageText } from "./harness.ts";
++
++type Policy = "normal" | "throw" | "unknown" | "block" | "rewrite";
++interface Prediction {
++	name: string;
++	args: Record<string, string>;
++	policy: Policy;
++	execute: number;
++	call: number;
++	post: number;
++	error: boolean;
++	text: string;
++}
++const plan = JSON.parse(readFileSync(new URL("./fixtures/course-study.json", import.meta.url), "utf8")) as {
++	prompt: string;
++	cases: Prediction[];
++	feedback: { missing: string[]; valid: string[]; writes: number };
++	order: { permutations: string[]; parallelEnds: string; reverseGateEnds: string; onEndOwnResultVisible: boolean };
++	abort: {
++		parallelExecuted: string[];
++		sequentialExecuted: string[];
++		ends: Record<Mode, string[]>;
++		nextModelCalls: number;
++		signalAborted: boolean;
++		finalStopReason: string;
++	};
++};
++
++function projection(message: ToolResultMessage) {
++	return { id: message.toolCallId, error: message.isError, text: getMessageText(message) };
++}
++
++function readResults(manager: SessionManager) {
++	return manager.buildSessionContext().messages.flatMap((m) => (m.role === "toolResult" ? [projection(m)] : []));
++}
++
++function fileLines(file: string) {
++	return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").filter(Boolean) : [];
++}
++
++function archive(name: string, path: string, effects: string) {
++	const output = process.env.PI_STUDY_DIR;
++	if (output) {
++		copyFileSync(path, join(output, `${name}.jsonl`));
++		if (existsSync(effects)) copyFileSync(effects, join(output, `${name}.effects`));
++	}
++}
++
++describe("course session", () => {
++	it.each(plan.cases)("$name", async (testCase) => {
++		const { name, policy, args } = testCase;
++		const dir = mkdtempSync(join(tmpdir(), "pi-echo-"));
++		const file = join(dir, "effects");
++		const manager = SessionManager.create(dir, dir);
++		const stages: string[] = [];
++		const nextInput: ReturnType<typeof projection>[] = [];
++		const extensionEnds: { id: string; error: boolean; hasDuration: boolean; alreadyStored: boolean }[] = [];
++		const legacy: { id: string; error: boolean }[] = [];
++		const entryIds: string[] = [];
++		const audits: AuditRow[][] = [];
++		const tool: AgentTool = {
++			name: "echo",
++			label: "Echo",
++			description: "Echo text",
++			parameters: Type.Object({ value: Type.String() }),
++			async execute(id, params) {
++				stages.push("execute");
++				appendFileSync(file, `${id}\n`);
++				if (policy === "throw") throw new Error("fixture: echo failed");
++				return { content: [{ type: "text", text: String((params as { value: string }).value) }], details: {} };
++			},
++		};
++		const harness = await createHarness({
++			sessionManager: manager,
++			tools: [tool],
++			extensionFactories: [
++				(pi) => installAudit(pi, (rows) => audits.push(rows)),
++				(pi) => {
++					pi.on("tool_execution_start", () => {
++						stages.push("start");
++					});
++					pi.on("tool_call", () => {
++						stages.push("call");
++						if (policy === "block") return { block: true, reason: "blocked by fixture" };
++					});
++					pi.on("tool_result", (e) => {
++						stages.push("result");
++						legacy.push({ id: e.toolCallId, error: e.isError });
++						if (policy === "rewrite")
++							return { isError: true, content: [{ type: "text", text: "rejected after execution" }] };
++					});
++					pi.on("tool_execution_end", (e) => {
++						stages.push("end");
++						const path = manager.getSessionFile();
++						if (!path) throw new Error("No session file");
++						const alreadyStored = readResults(SessionManager.open(path, dir)).some(
++							(row) => row.id === e.toolCallId,
++						);
++						extensionEnds.push({
++							id: e.toolCallId,
++							error: e.isError,
++							hasDuration: e.durationMs !== undefined,
++							alreadyStored,
++						});
++					});
++					pi.on("message_end", (event) => {
++						if (event.message.role === "toolResult") stages.push("message");
++					});
++					pi.on("turn_end", (event) => {
++						if (event.toolResults.length) {
++							entryIds.push(...event.toolResultEntryIds);
++							stages.push("turn");
++						}
++					});
++				},
++			],
++		});
++		try {
++			harness.session.agent.toolExecution = "sequential";
++			harness.setResponses([
++				fauxAssistantMessage([fauxToolCall(policy === "unknown" ? "absent" : "echo", args, { id: "echo-1" })], {
++					stopReason: "toolUse",
++				}),
++				(context) => {
++					stages.push("next");
++					for (const m of context.messages) if (m.role === "toolResult") nextInput.push(projection(m));
++					return fauxAssistantMessage("done");
++				},
++			]);
++			await harness.session.prompt(plan.prompt);
++			const path = manager.getSessionFile();
++			if (!path) throw new Error("No persistent session");
++			const reopened = SessionManager.open(path, dir);
++			const branch = reopened
++				.getBranch()
++				.map((e) => ({ id: e.id, parentId: e.parentId, role: e.type === "message" ? e.message.role : e.type }));
++			const stored = readResults(reopened);
++			const effects = fileLines(file);
++			archive(name, path, file);
++			console.log(
++				"SESSION_TRACE " +
++					JSON.stringify({
++						name,
++						stages,
++						legacy,
++						extensionEnds,
++						entryIds,
++						effects,
++						nextInput,
++						stored,
++						branch,
++						audits,
++					}),
++			);
++			expect(stages).toEqual([
++				"start",
++				...(testCase.call ? ["call"] : []),
++				...(testCase.execute ? ["execute"] : []),
++				...(testCase.post ? ["result"] : []),
++				"end",
++				"message",
++				"turn",
++				"next",
++			]);
++			expect(effects).toEqual(testCase.execute ? ["echo-1"] : []);
++			expect(legacy).toHaveLength(testCase.post);
++			if (policy === "rewrite") expect(legacy[0].error).toBe(false);
++			expect(extensionEnds).toEqual([
++				{
++					id: "echo-1",
++					error: testCase.error,
++					hasDuration: Boolean(testCase.execute),
++					alreadyStored: plan.order.onEndOwnResultVisible,
++				},
++			]);
++			expect(nextInput).toEqual([
++				{ id: "echo-1", error: testCase.error, text: expect.stringContaining(testCase.text) },
++			]);
++			expect(stored).toEqual(nextInput);
++			expect(entryIds).toHaveLength(1);
++			expect(audits).toEqual([
++				[
++					{
++						id: "echo-1",
++						tool: policy === "unknown" ? "absent" : "echo",
++						requestIndex: 0,
++						endIndex: 0,
++						executed: Boolean(testCase.execute),
++						error: testCase.error,
++						entryId: entryIds[0],
++						status: "matched",
++					},
++				],
++			]);
++			const entry = reopened.getEntry(entryIds[0]);
++			expect(entry).toMatchObject({
++				type: "message",
++				message: { role: "toolResult", toolCallId: "echo-1", isError: testCase.error },
++			});
++			expect(branch.map((e) => e.parentId)).toEqual([null, ...branch.slice(0, -1).map((e) => e.id)]);
++			if (name === "missing") {
++				const user = branch.find((e) => e.role === "user");
++				const leaf = reopened.getLeafId();
++				if (!user || !leaf) throw new Error("Missing branch points");
++				reopened.branch(user.id);
++				const sibling = reopened.appendMessage({
++					role: "user",
++					content: "Alternative branch",
++					timestamp: Date.now(),
++				});
++				const fromDisk = SessionManager.open(path, dir);
++				const siblingResults = readResults(fromDisk);
++				const siblingPath = fromDisk.getBranch().map((e) => e.id);
++				expect(fromDisk.getLeafId()).toBe(sibling);
++				expect(siblingResults).toEqual([]);
++				expect(fromDisk.getEntry(entryIds[0])).toBeDefined();
++				fromDisk.branch(leaf);
++				const restored = readResults(fromDisk);
++				expect(restored).toEqual(stored);
++				console.log(
++					"BRANCH_TRACE " +
++						JSON.stringify({
++							leaf,
++							sibling,
++							siblingPath,
++							originalPath: fromDisk.getBranch().map((e) => e.id),
++							siblingResults,
++							restored,
++						}),
++				);
++				archive("branch", path, file);
++			}
++		} finally {
++			harness.cleanup();
++			rmSync(dir, { recursive: true, force: true });
++		}
++	});
++});
++
++type Mode = "parallel" | "sequential";
++const modes: Mode[] = ["sequential", "parallel"];
++const orders = modes.flatMap((mode) => plan.order.permutations.map((order) => ({ mode, order })));
++
++async function runBatch(mode: Mode, order: string, abort: boolean, reverse = false) {
++	const dir = mkdtempSync(join(tmpdir(), "pi-order-"));
++	const file = join(dir, "effects");
++	const manager = SessionManager.create(dir, dir);
++	const stages: string[] = [];
++	const hooks: string[] = [];
++	const ends: string[] = [];
++	const batches: AuditRow[][] = [];
++	const inputs: ReturnType<typeof projection>[][] = [];
++	const signals: boolean[] = [];
++	const delayed = reverse ? "C" : "A";
++	const releasing = reverse ? "A" : "C";
++	// Wait for the sibling's actual terminal event. Wall-clock speed never decides the order.
++	let release: () => void = () => {};
++	const gate = new Promise<void>((resolve) => {
++		release = resolve;
++	});
++	const tool: AgentTool = {
++		name: "echo",
++		label: "Echo",
++		description: "Controlled echo",
++		parameters: Type.Object({ value: Type.String() }),
++		async execute(id) {
++			stages.push(`execute/${id}`);
++			appendFileSync(file, `${id}\n`);
++			if (!abort && mode === "parallel" && id === delayed) await gate;
++			if (id === "C") throw new Error("C failed after writing");
++			return { content: [{ type: "text", text: `success ${id}` }], details: {} };
++		},
++	};
++	const harness = await createHarness({
++		tools: [tool],
++		sessionManager: manager,
++		extensionFactories: [
++			(pi) => installAudit(pi, (rows) => batches.push(rows)),
++			(pi) => {
++				pi.on("tool_execution_start", (e) => {
++					stages.push(`start/${e.toolCallId}`);
++				});
++				pi.on("tool_call", (e, ctx) => {
++					stages.push(`call/${e.toolCallId}`);
++					if (abort && e.toolCallId === "B") ctx.abort();
++				});
++				pi.on("tool_result", (e) => {
++					hooks.push(e.toolCallId);
++				});
++				pi.on("tool_execution_end", (e) => {
++					stages.push(`end/${e.toolCallId}`);
++					ends.push(e.toolCallId);
++					if (e.toolCallId === releasing) release();
++				});
++				pi.on("message_end", (e) => {
++					if (e.message.role === "toolResult") stages.push(`message/${e.message.toolCallId}`);
++				});
++			},
++		],
++	});
++	try {
++		harness.session.agent.toolExecution = mode;
++		const ids = [...order];
++		const requests = ids.map((id) => fauxToolCall("echo", !abort && id === "B" ? {} : { value: id }, { id }));
++		harness.setResponses([
++			fauxAssistantMessage(requests, { stopReason: "toolUse" }),
++			(context, options) => {
++				signals.push(options?.signal?.aborted === true);
++				inputs.push(context.messages.flatMap((m) => (m.role === "toolResult" ? [projection(m)] : [])));
++				return fauxAssistantMessage("done");
++			},
++		]);
++		await harness.session.prompt(plan.prompt);
++		const path = manager.getSessionFile();
++		if (!path) throw new Error("No JSONL");
++		const reopened = SessionManager.open(path, dir);
++		const stored = readResults(reopened);
++		const effects = fileLines(file);
++		const last = reopened.buildSessionContext().messages.at(-1);
++		const stopReason = last?.role === "assistant" ? last.stopReason : undefined;
++		const name = `${abort ? "abort" : reverse ? "reverse" : "batch"}-${mode}-${order}`;
++		archive(name, path, file);
++		console.log(
++			"BATCH_TRACE " +
++				JSON.stringify({
++					name,
++					mode,
++					order,
++					abort,
++					stages,
++					ends,
++					hooks,
++					effects,
++					inputs,
++					stored,
++					batches,
++					signals,
++					stopReason,
++				}),
++		);
++		const expectedExecuted = abort
++			? mode === "parallel"
++				? plan.abort.parallelExecuted
++				: plan.abort.sequentialExecuted
++			: ids.filter((id) => id !== "B");
++		const parallelEnds = reverse ? plan.order.reverseGateEnds : plan.order.parallelEnds;
++		const expectedEnds = abort ? plan.abort.ends[mode] : mode === "parallel" ? [...parallelEnds] : ids;
++		expect(effects).toEqual(expectedExecuted);
++		expect(ends).toEqual(expectedEnds);
++		expect(hooks).toEqual(expectedEnds.filter((id) => expectedExecuted.includes(id)));
++		expect(stored.map((m) => m.id)).toEqual(ids);
++		expect(inputs).toHaveLength(abort ? plan.abort.nextModelCalls : 1);
++		expect(signals).toEqual([abort ? plan.abort.signalAborted : false]);
++		expect(stopReason).toBe(abort ? plan.abort.finalStopReason : "stop");
++		expect(inputs[0]).toEqual(stored);
++		expect(batches).toHaveLength(1);
++		expect(batches[0]).toHaveLength(ids.length);
++		for (const [index, id] of ids.entries()) {
++			const error = !(id === "A" && expectedExecuted.includes(id));
++			const row = batches[0][index];
++			expect(row).toMatchObject({
++				id,
++				tool: "echo",
++				requestIndex: index,
++				endIndex: expectedEnds.indexOf(id),
++				executed: expectedExecuted.includes(id),
++				error,
++				status: "matched",
++			});
++			const entry = reopened.getEntry(row.entryId ?? "");
++			expect(entry).toMatchObject({
++				type: "message",
++				message: { role: "toolResult", toolCallId: id, isError: error },
++			});
++			const text =
++				abort && error
++					? "Operation aborted"
++					: id === "B"
++						? "value: missing"
++						: id === "C"
++							? "C failed after writing"
++							: "success A";
++			expect(stored[index]).toMatchObject({ id, error, text: expect.stringContaining(text) });
++		}
++	} finally {
++		release();
++		harness.cleanup();
++		rmSync(dir, { recursive: true, force: true });
++	}
++}
++
++describe("course order", () => {
++	it.each(plan.order.permutations)("reverse gate %s", async (order) => runBatch("parallel", order, false, true));
++	it.each(orders)("$mode $order", async ({ mode, order }) => runBatch(mode, order, false));
++	it.each(modes)("abort %s", async (mode) => runBatch(mode, "AB", true));
++});
++
++describe("course feedback", () => {
++	it.each(["missing", "valid"] as const)("conditional correction %s", async (condition) => {
++		const notices: string[] = [];
++		const dir = mkdtempSync(join(tmpdir(), "pi-feedback-"));
++		const file = join(dir, "effects");
++		const manager = SessionManager.create(dir, dir);
++		const tool: AgentTool = {
++			name: "echo",
++			label: "Echo",
++			description: "Write one receipt",
++			parameters: Type.Object({ value: Type.String() }),
++			async execute(id) {
++				appendFileSync(file, `${id}\n`);
++				return { content: [{ type: "text", text: "ack" }], details: {} };
++			},
++		};
++		const harness = await createHarness({ tools: [tool], sessionManager: manager, extensionFactories: [toolAudit] });
++		try {
++			await harness.session.bindExtensions({
++				uiContext: createTestUiContext({ notify: (message) => notices.push(message) }),
++			});
++			const firstArgs: JsonObject = condition === "missing" ? {} : { value: "hello" };
++			const received: string[][] = [];
++			harness.setResponses([
++				fauxAssistantMessage(fauxToolCall("echo", firstArgs, { id: "first" }), { stopReason: "toolUse" }),
++				(context) => {
++					const messages = context.messages.filter((m) => m.role === "toolResult");
++					received.push(messages.map((m) => m.toolCallId));
++					const result = messages.at(-1);
++					if (
++						result?.toolCallId === "first" &&
++						result.isError &&
++						getMessageText(result).includes("value: missing")
++					)
++						return fauxAssistantMessage(fauxToolCall("echo", { value: "hello" }, { id: "retry" }), {
++							stopReason: "toolUse",
++						});
++					return fauxAssistantMessage("done");
++				},
++				(context) => {
++					received.push(context.messages.filter((m) => m.role === "toolResult").map((m) => m.toolCallId));
++					return fauxAssistantMessage("done");
++				},
++			]);
++			await harness.session.prompt(plan.prompt);
++			await harness.session.prompt("/tool-audit");
++			const path = manager.getSessionFile();
++			if (!path) throw new Error("No stored session");
++			const stored = readResults(SessionManager.open(path, dir));
++			const effects = fileLines(file);
++			const expected = plan.feedback[condition];
++			archive(`feedback-${condition}`, path, file);
++			console.log(`FEEDBACK_TRACE ${JSON.stringify({ condition, received, effects, stored, notices })}`);
++			expect(stored.map((m) => m.id)).toEqual(expected);
++			expect(received).toEqual(expected.map((_, index) => expected.slice(0, index + 1)));
++			expect(effects).toHaveLength(plan.feedback.writes);
++			expect(effects).toEqual([expected.at(-1)]);
++			expect(notices.at(-1)).toContain(`[${expected.at(-1)}] executed=true end=#1 ok`);
++			expect(notices.at(-1)).toContain("matched");
++		} finally {
++			harness.cleanup();
++			rmSync(dir, { recursive: true, force: true });
++		}
++	});
++});
++
++describe("course identity", () => {
++	it("keeps duplicate IDs ambiguous within one response", async () => {
++		const batches: AuditRow[][] = [];
++		const tool: AgentTool = {
++			name: "echo",
++			label: "Echo",
++			description: "Echo",
++			parameters: Type.Object({ value: Type.String() }),
++			async execute() {
++				return { content: [{ type: "text", text: "ok" }], details: {} };
++			},
++		};
++		const harness = await createHarness({
++			tools: [tool],
++			extensionFactories: [(pi) => installAudit(pi, (rows) => batches.push(rows))],
++		});
++		try {
++			harness.setResponses([
++				fauxAssistantMessage(
++					[fauxToolCall("echo", { value: "a" }, { id: "same" }), fauxToolCall("echo", {}, { id: "same" })],
++					{ stopReason: "toolUse" },
++				),
++				fauxAssistantMessage("done"),
++			]);
++			await harness.session.prompt(plan.prompt);
++			const ids = harness.eventsOfType("tool_execution_end").map((e) => e.toolCallId);
++			console.log(`IDENTITY_TRACE ${JSON.stringify({ ids, batches })}`);
++			expect(ids).toEqual(["same", "same"]);
++			expect(batches[0].map((row) => row.status)).toEqual(["ambiguous", "ambiguous"]);
++			for (const row of batches[0])
++				expect(row).toMatchObject({ entryId: null, executed: null, error: null, endIndex: null });
++		} finally {
++			harness.cleanup();
++		}
++	});
++});
++
++// Optional personal exercise. Only the caller's local, fixed echo tool is registered.
++if (process.env.PI_COURSE_PROBE) {
++	const args: JsonObject = JSON.parse(process.env.PI_COURSE_PROBE);
++	it("course personal probe", async () => {
++		const batches: AuditRow[][] = [];
++		const stages: string[] = [];
++		const actual: unknown[] = [];
++		const tool: AgentTool = {
++			name: "echo",
++			label: "Echo",
++			description: "Echo an integer",
++			parameters: Type.Object({ count: Type.Integer({ minimum: 1, maximum: 5 }) }),
++			async execute(_id, params) {
++				stages.push("execute");
++				actual.push(params);
++				return { content: [{ type: "text", text: JSON.stringify(params) }], details: {} };
++			},
++		};
++		const harness = await createHarness({
++			tools: [tool],
++			extensionFactories: [
++				(pi) => installAudit(pi, (rows) => batches.push(rows)),
++				(pi) => {
++					pi.on("tool_execution_start", () => {
++						stages.push("start");
++					});
++					pi.on("tool_call", () => {
++						stages.push("call");
++					});
++					pi.on("tool_result", () => {
++						stages.push("result");
++					});
++					pi.on("tool_execution_end", () => {
++						stages.push("end");
++					});
++				},
++			],
++		});
++		try {
++			harness.setResponses([
++				fauxAssistantMessage(fauxToolCall("echo", args, { id: "personal" }), { stopReason: "toolUse" }),
++				fauxAssistantMessage("done"),
++			]);
++			await harness.session.prompt(plan.prompt);
++			const stored = readResults(harness.sessionManager);
++			console.log(`PROBE_TRACE ${JSON.stringify({ args, actual, stages, stored, batches })}`);
++			expect(stored).toHaveLength(1);
++			expect(batches[0][0]).toMatchObject({
++				status: "matched",
++				executed: actual.length === 1,
++				error: stored[0].error,
++			});
++		} finally {
++			harness.cleanup();
++		}
++	});
++}
+diff --git a/packages/coding-agent/test/suite/fixtures/course-study.json b/packages/coding-agent/test/suite/fixtures/course-study.json
+new file mode 100644
+index 0000000..65b8007
+--- /dev/null
++++ b/packages/coding-agent/test/suite/fixtures/course-study.json
+@@ -0,0 +1,124 @@
++{
++  "prompt": "Run the requested echo calls once.",
++  "cases": [
++    {
++      "name": "valid",
++      "args": {
++        "value": "hello"
++      },
++      "policy": "normal",
++      "execute": 1,
++      "call": 1,
++      "post": 1,
++      "error": false,
++      "text": "hello"
++    },
++    {
++      "name": "missing",
++      "args": {},
++      "policy": "normal",
++      "execute": 0,
++      "call": 0,
++      "post": 0,
++      "error": true,
++      "text": "value: missing"
++    },
++    {
++      "name": "throw",
++      "args": {
++        "value": "hello"
++      },
++      "policy": "throw",
++      "execute": 1,
++      "call": 1,
++      "post": 1,
++      "error": true,
++      "text": "fixture: echo failed"
++    },
++    {
++      "name": "unknown",
++      "args": {
++        "value": "hello"
++      },
++      "policy": "unknown",
++      "execute": 0,
++      "call": 0,
++      "post": 0,
++      "error": true,
++      "text": "not found"
++    },
++    {
++      "name": "block",
++      "args": {
++        "value": "hello"
++      },
++      "policy": "block",
++      "execute": 0,
++      "call": 1,
++      "post": 0,
++      "error": true,
++      "text": "blocked by fixture"
++    },
++    {
++      "name": "rewrite",
++      "args": {
++        "value": "hello"
++      },
++      "policy": "rewrite",
++      "execute": 1,
++      "call": 1,
++      "post": 1,
++      "error": true,
++      "text": "rejected after execution"
++    }
++  ],
++  "order": {
++    "A": "slow success",
++    "B": "missing value",
++    "C": "fast exception",
++    "permutations": [
++      "ABC",
++      "ACB",
++      "BAC",
++      "BCA",
++      "CAB",
++      "CBA"
++    ],
++    "parallelEnds": "BCA",
++    "sequentialEnds": "source",
++    "nextInput": "source",
++    "onDisk": "source",
++    "onEndOwnResultVisible": false,
++    "reverseGateEnds": "BAC"
++  },
++  "abort": {
++    "preflight": "second",
++    "parallelExecuted": [],
++    "sequentialExecuted": [
++      "A"
++    ],
++    "ends": {
++      "sequential": [
++        "A",
++        "B"
++      ],
++      "parallel": [
++        "B",
++        "A"
++      ]
++    },
++    "nextModelCalls": 1,
++    "signalAborted": true,
++    "finalStopReason": "aborted"
++  },
++  "feedback": {
++    "missing": [
++      "first",
++      "retry"
++    ],
++    "valid": [
++      "first"
++    ],
++    "writes": 1
++  }
++}

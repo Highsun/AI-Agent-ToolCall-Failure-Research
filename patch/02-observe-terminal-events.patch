@@ -1,0 +1,17 @@
+--- a/packages/agent/examples/course-tool-outcome-observer.ts
++++ b/packages/agent/examples/course-tool-outcome-observer.ts
+@@ -17,9 +17,11 @@
+ 	const outcomes: ToolOutcome[] = [];
+ 	return {
+ 		outcomes,
+-		async afterToolCall({ toolCall, isError }) {
+-			outcomes.push({ toolCallId: toolCall.id, toolName: toolCall.name, isError });
+-			return undefined;
++		observeEvent(event) {
++			if (event.type === "tool_execution_end") {
++				const { toolCallId, toolName, isError } = event;
++				outcomes.push({ toolCallId, toolName, isError });
++			}
+ 		},
+ 	};
+ }

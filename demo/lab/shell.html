@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:">
+<title>Pi Lab · 工具调用实验室</title><style>/*STYLE*/</style>
+<header><div class="wrap bar"><div class="brand"><b>π</b> Pi Lab</div>
+<nav><button id="lab" class="active">实验数据审计</button><button id="shop">订单对账</button></nav>
+<div class="offline"><i></i> 本地运行　<span>Pi 1.6.0</span></div></div></header>
+<main class="wrap">
+<div class="title"><div><h1 id="headline">并行调用中，结果会配错吗？</h1>
+<p id="subtitle">用 Pi 的工具事件和会话记录，核对每条请求的归属与成败。</p></div>
+<div class="controls" id="filter"><button id="parallel" class="active">并行</button><button id="sequential">串行</button><button id="all">全部</button></div></div>
+<div class="grid">
+<section id="session">
+<div class="row"><h2>Agent 会话</h2><button id="go" class="cta">▶　重新运行</button></div>
+<div class="hint">Pi 执行工具与校验参数　·　决策和答复使用固定脚本</div>
+<div class="question" id="question"></div>
+<div class="row small"><b id="state">运行过程</b><label><input type="checkbox" id="fault" checked> 首次漏传参数</label></div>
+<div id="steps"></div>
+<div class="answer" aria-live="polite" id="reply"></div>
+<div id="observation"></div>
+<details><summary>查看本次 Agent 事件</summary><pre id="events"></pre></details>
+</section>
+<div id="audit">
+<section><div class="row"><h2>累计错配曲线</h2><button class="link" id="save">↓　导出全部 CSV</button></div>
+<div class="metrics" id="stats"></div>
+<canvas id="plot" height="192" aria-label="按 CSV 批次顺序累计的错误调用数，点击切换下方批次"></canvas>
+<div class="note" id="note"></div>
+</section>
+<section class="batch">
+<div class="row"><h2>批次核对</h2>
+<div class="switch"><button id="prev" aria-label="上一批">‹</button><select id="pick" aria-label="选择批次"></select><button id="next" aria-label="下一批">›</button></div></div>
+<div id="orders"></div>
+<table><thead><tr><th>请求</th><th>按位置推断</th><th>按 ID 核对</th><th>写入文件</th><th>会话条目</th></tr></thead><tbody id="records"></tbody></table>
+<p class="note">A 写入后成功，B 缺参数，C 写入后报错。按位置配对是人为设置的对照，Pi 会话按请求顺序保存结果。</p>
+<details><summary>查看这批的原始事件与工具返回</summary><pre id="raw"></pre></details>
+</section></div>
+<section id="ledger" hidden>
+<div class="row"><h2>订单明细</h2><button id="reset" class="link">恢复示例</button></div>
+<p class="note">内置示例使用虚构订单。可粘贴自己的三列数据，每行依次填写订单号、应收金额、实收金额，用空格或逗号分隔。最多 20 行。</p>
+<textarea id="input" aria-label="订单数据" spellcheck="false"></textarea>
+<div class="row"><span id="inputHint">金额单位为元，计算精确到分。</span><button id="submit" class="cta">开始对账</button></div>
+<div id="money"></div>
+<p class="note">Pi 并行调用核账工具，每笔返回携带独立的调用 ID。表中按请求顺序排列，返回次序仅统计成功的调用。首笔有效调用会延迟 90 毫秒，便于观察乱序。对账只读取输入框中的数据。</p>
+</section>
+</div>
+<footer>Pi Agent Core　/　课程工具观察器　<span id="source"></span></footer></main>
+<!--LICENSE--><script>/*APP*/</script></html>

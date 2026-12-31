@@ -1,0 +1,80 @@
+{
+  "tool": "echo",
+  "schema": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 5
+  },
+  "rationale": "Pi v1.6.0 的整数转换使用 Math.trunc，先截断再检查范围。字符串 4.5 转为整数 4，属于允许区间。",
+  "cases": [
+    {
+      "id": "upper",
+      "args": {
+        "count": 5
+      },
+      "actual": [
+        {
+          "count": 5
+        }
+      ],
+      "stages": [
+        "start",
+        "call",
+        "execute",
+        "result",
+        "end"
+      ],
+      "error": false
+    },
+    {
+      "id": "coerced",
+      "args": {
+        "count": "5"
+      },
+      "actual": [
+        {
+          "count": 5
+        }
+      ],
+      "stages": [
+        "start",
+        "call",
+        "execute",
+        "result",
+        "end"
+      ],
+      "error": false
+    },
+    {
+      "id": "overflow",
+      "args": {
+        "count": "6"
+      },
+      "actual": [],
+      "stages": [
+        "start",
+        "end"
+      ],
+      "error": true
+    },
+    {
+      "id": "fraction",
+      "args": {
+        "count": "4.5"
+      },
+      "actual": [
+        {
+          "count": 4
+        }
+      ],
+      "stages": [
+        "start",
+        "call",
+        "execute",
+        "result",
+        "end"
+      ],
+      "error": false
+    }
+  ]
+}

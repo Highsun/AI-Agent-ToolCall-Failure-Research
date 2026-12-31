@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+<title>Pi Lab · 跨任务实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--ink:#18304a;--green:#08796b;--orange:#b34019;--muted:#5e7186;--line:#dee6ec;color:var(--ink)}header{background:white;border-bottom:1px solid var(--line)}.wrap{margin:auto;width:min(1210px,94%)}.row,nav,.row2,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row,footer{justify-content:space-between}nav{min-height:67px}.pi{background:var(--ink);color:white;display:grid;place-items:center;font:italic bold 28px Georgia;width:35px;height:35px;border-radius:10px}.name{font-size:21px;letter-spacing:-.6px}.sub{margin-left:8px;padding-left:20px;border-left:1px solid #ccd5dd}.right{margin-left:auto}button,select{cursor:pointer;color:inherit;font:inherit;font-size:13px;font-weight:540;padding:7px 13px;border:1px solid var(--line);border-radius:9px;background:white}button:hover,select:hover{background:#e9f2f2}button.selected{background:var(--ink);border-color:var(--ink);color:white}.right,small,.note,.sub,footer{color:var(--muted);font-size:13px}.note{margin-top:10px}.top{margin:24px 0 18px}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-.6px}h2{font-size:17px}h3{font-size:15px}.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:17px}.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:19px 22px;box-shadow:0 2px 4px #22364f04}.track{height:11px;background:#edf1f5;border-radius:3px;overflow:hidden;flex-grow:1}.track i{display:block;height:100%;background:var(--color);border-radius:3px}.columns{display:grid;grid-template-columns:1fr 1.1fr 1.1fr .85fr;gap:14px;margin:18px 0 10px}.columns b{display:block;font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.4px;color:#153856}.columns small{font-size:12px}.columns div{border-left:1px solid var(--line);padding-left:14px}.columns div:first-child{border:0;padding:0}.legend{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;margin:12px 0;color:#51667c}.legend i{display:inline-block;width:9px;height:9px;margin-right:6px;background:var(--color);border-radius:2px}.bar{display:flex;gap:16px;align-items:center;width:100%;margin:3px 0;padding:6px 9px;border-color:transparent;text-align:left;font-size:13px}.bar.on{background:#f2f6f9}.bar>span{width:112px;flex-shrink:0}.bar em{display:block;font-style:normal;font-size:12px;color:var(--muted)}.bar>div{flex:1}.bar strong{font-size:12px;width:50px;text-align:right;font-variant-numeric:tabular-nums}.bars{display:flex;align-items:center;gap:10px;line-height:1.55}table{width:100%;font-size:13px;text-align:right;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}th{color:var(--muted);font-weight:500;background:#f5f8fa}th,td{padding:8px 7px;border-bottom:1px solid #e8edf1}th:first-child,td:first-child{text-align:left}td:first-child{font-weight:570}.table{overflow:auto}.diff{font-size:13px;line-height:1.7;padding:12px 15px;background:#eaf6f3;color:#16574f;border-radius:11px;margin:14px 0}.case{margin:17px 0 0}.case .grid{grid-template-columns:1fr 1fr}.query{margin:12px 0 15px;padding:13px 16px;border-radius:10px;background:#f0f4fa;color:#2d4b69}.case h3{font-size:16px}.detail{border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}.bad,.ok{color:var(--orange);background:#fff1e8;padding:2px 9px;border-radius:7px;font-size:12px}.ok{color:#08766a;background:#e5f6ef}.tool{margin:10px 0 4px;padding-left:12px;border-left:3px solid #a6d6cc;overflow-wrap:anywhere;font-size:13px}.tool.fail{border-color:#e07950}.tool .mono{font:12px/1.6 Menlo,monospace}.tool p{color:var(--muted);white-space:pre-wrap}.hint{font-size:12px;background:#f0f3ff;color:#474892;padding:8px 12px;margin:10px 0;border-radius:8px}.answer{padding:10px 12px;background:#f3f6f8;border-radius:9px;font-size:13px;margin:12px 0;overflow-wrap:anywhere}.answer code{white-space:pre-wrap}.tool .error{color:var(--orange)}summary{cursor:pointer;color:var(--muted);font-size:13px}pre{font-size:12px;max-height:310px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;padding:12px}footer{padding:21px 0}.block{margin-top:16px}.green{color:var(--green);font-weight:600}summary:hover{color:var(--green)}
+@media(max-width:1000px){.grid,.case .grid{grid-template-columns:minmax(0,1fr)}.wrap{max-width:740px}.top{margin:15px 0}nav{padding:10px 0}.right{display:none}}@media(max-width:540px){.panel{padding:14px}.columns{grid-template-columns:1fr 1fr}.columns div{border:0;padding:0}h1{font-size:22px}.row2{gap:6px}.bar>span{width:93px}.bar{gap:7px}.name{font-size:17px}.sub{font-size:12px;margin-left:0;padding-left:10px}button,select{padding:6px 8px}.detail{padding:11px}.legend{gap:8px}}
+[hidden]{display:none!important}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 14px}.tabs button{border-radius:10px;padding:8px 17px}.mini{font:12px Menlo,monospace;color:#4d6979}.sp{margin-left:auto}.key{color:#214d74;font-size:13px;display:inline-block;margin-right:8px}.labels{font-size:13px;display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 0}.labels b{font-weight:500}.labels i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.call{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 Menlo,monospace;color:#34566b;margin-top:5px}.good{color:#08796b}.error{color:#b34019}.v{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0}.v b{font-size:27px;display:block;line-height:1.3}.v div{min-width:24%}.v em{color:#5e7186;font-style:normal;font-size:12px}.view{padding-bottom:18px}.detail p{overflow-wrap:anywhere}.query{white-space:normal}canvas{width:100%;height:191px;display:block;margin-top:14px}.note{font-size:12.5px}.case select{max-width:100%}#picker{max-width:100%}#headnote{margin-top:5px}#total{font-size:13px}.case .grid{gap:14px}.left{font-weight:600;font-size:14px}.grid>section{min-width:0}
+@media(max-width:560px){.tabs button{padding:6px 8px;font-size:12px}.v{gap:10px}.v b{font-size:22px}.v em{font-size:11px}.sp{margin-left:0}#picker{width:100%}.sub{display:none}}
+</style>
+<header><nav class="wrap"><b class="pi">π</b><b class="name">Pi Lab</b><b class="sub">跨任务实验</b><span id="total" class="right"></span><button id="save">↓ 导出当前对照</button></nav></header>
+<main class="wrap">
+<div class="tabs" id="tabs"></div>
+<div class="row top"><div><h1 id="heading"></h1><p id="headnote" class="note"></p></div><div class="row2">
+<select id="model" aria-label="模型"><option value="glm">GLM-4.5-Air</option><option value="8">Qwen3-8B</option><option value="4">Qwen3-4B</option></select>
+<select id="variant" aria-label="比较方案"><option value="guard">基础流程与提示＋核验</option><option value="assist">基础流程与恢复提示</option></select>
+<select id="fault" aria-label="情境"></select></div></div>
+<div class="grid">
+<section class="panel"><div class="row"><h2 id="charttitle"></h2><small id="modelLine"></small></div>
+<div id="legend" class="labels"></div><canvas id="plot" aria-label="配对实验图表"></canvas><div class="note" id="chartnote"></div></section>
+<section class="panel"><h2 id="compareTitle">配对结果</h2><div id="values" class="v"></div>
+<div class="table"><table id="summary"></table></div>
+<p class="diff" id="diff"></p><p class="note" id="explain"></p>
+</section></div>
+<section class="panel case">
+<div class="row"><div class="row2"><h2>逐轮对照</h2><span class="green" id="focus"></span></div><div class="row2" id="picker">
+<select id="pick" aria-label="案例"></select><button id="next">下一例 →</button></div></div>
+<div class="query" id="question"></div>
+<div id="comparison" class="grid"></div>
+</section>
+<section class="panel block"><details><summary>计数方法与结果边界</summary>
+<p class="note">新增完整推理包括 8B 订单复验 50 次、GLM 超时复验 64 次和会议室预约 210 次。比较时另引用上一轮 82 次会话。写入前拦截有 70 组配对，其中全程放行的会话复用原轨迹，触发后才调用模型生成后续内容。它们单列统计。</p>
+<p class="note">订单任务按模型最终答案、读取记录和工单实际写入共同评分。预约任务要求先查空位，在时间、容量与设备均符合时，只写入一次且选择最早开始的房间，并返回正确房间与预约编号。可选集合为空时，两项均为 NONE，目标写入次数为零。</p>
+<p class="note">预约实验使用 3 个有解的日历，每个日历含 4 种情境，另有 2 个无解日历。GLM 在关闭采样的请求下运行 3 轮，两个本地模型使用贪心解码各运行 1 轮。同一日历的不同情境共享候选房间。预约写入保存在本地隔离日志中。</p>
+<p class="note">本页可离线查看。轮数指模型生成次数。每轮上限 192 token，统计输入与输出，包含重复前缀。各页按当前配对范围独立汇总。</p>
+</details></section>
+<footer><span>Pi v1.6.0　·　faac585</span><span id="cost"></span></footer></main>
+<script>
+const data=/*DATA*/
+const $=id=>document.getElementById(id)
+const cases=new Map(data.traces.map(r=>[r.source,r]))
+const safe=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const fmt=n=>n.toLocaleString('zh-CN'), pct=(a,b)=>(100*a/b).toFixed(1)+'%'
+const sum=(a,k)=>a.reduce((t,x)=>t+Number(x[k]),0)
+const labels={all:'全部情境',clean:'正常流程',drop:'参数丢失',early:'写入前超时',late:'写入后超时'}
+const arm={base:'基础流程',assist:'恢复提示',guard:'提示＋核验'}
+const reason={ok:'成功',duplicate:'重复写入',no_write:'缺少写入',capacity:'座位不够',equipment:'设备不符',time:'时间不符',later:'存在更早空位',wrong_write:'写入值错误',answer:'答复有误',limit:'没有最终答案',no_read:'未查询'}
+const views={
+ budget:['01　轮数上限','两种轮次上限下的核账结果','Qwen3-8B 从头重跑 50 个订单任务，保留原核验逻辑，仅提高会话轮数上限。'],
+ repeat:['02　重复验证','三轮超时实验中的重复建单','同样的 8 笔订单分别在写入前后模拟超时，每种方案共运行 3 轮。'],
+ rooms:['03　跨任务验证','从核账换成会议室预约','比较基础流程与改造版能否正确选房、避免重复登记，并返回实际预约编号。'],
+ fork:['04　写入前检查','条件检查后的错订与放弃预约','重用相同的模型选择，只有在不合规预约被拦下后，才从该处继续生成。']
+}
+let view='budget',pairs=[],left,right,chart
+const palette=['#687e9a','#008775','#dd6b38']
+function draw(){
+ if(!chart)return
+ const {series,axis,top,bars}=chart,c=$('plot'),w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1
+ c.width=w*r;c.height=h*r
+ const g=c.getContext('2d');g.scale(r,r);g.font='12px -apple-system,sans-serif'
+ const x=i=>bars?34+(w-50)*(i+.5)/axis.length:34+(w-55)*i/(axis.length-1),y=v=>h-26-(h-40)*v/top
+ g.textAlign='right'
+ for(let i=0;i<=4;i++){const v=top*i/4;g.fillStyle='#6a7f91';g.fillText(v,27,y(v)+4);g.fillStyle='#e2e9ef';g.fillRect(34,y(v),w-46,1)}
+ g.textAlign='center';g.fillStyle='#61738a';axis.forEach((s,i)=>g.fillText(s,x(i),h-5))
+ series.forEach((s,k)=>{
+  g.strokeStyle=g.fillStyle=palette[k];g.lineWidth=2.5
+  if(bars){
+   const step=Math.min(36,(w-56)/axis.length/3.1)
+   s.forEach((v,i)=>{const a=x(i)+step*(k-.5);g.fillRect(a-step*.41,y(v),step*.82,y(0)-y(v));g.fillText(v,a,y(v)-5)})
+  }else{
+   g.setLineDash(k?[6,3]:[]);g.beginPath();s.forEach((v,i)=>g.lineTo(x(i),y(v)));g.stroke();g.setLineDash([])
+   s.forEach((v,i)=>{g.beginPath();g.arc(x(i),y(v),4-k,0,2*Math.PI);g.fill()})
+  }
+ })
+}
+window.addEventListener('resize',draw)
+function table(headers,rows){
+ $('summary').innerHTML='<thead><tr>'+headers.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>'
+}
+function plot(title,note,axis,series,bars){
+ $('charttitle').textContent=title;$('chartnote').textContent=note
+ chart={axis,series,top:Math.max(4,4*Math.ceil(Math.max(...series.flat())/4)),bars};draw()
+}
+function tab(id){
+ view=id
+ for(const b of $('tabs').children)b.classList.toggle('selected',b.dataset.id===id)
+ $('heading').textContent=views[id][1];$('headnote').textContent=views[id][2]
+ $('model').hidden=['repeat','budget'].includes(id);$('variant').hidden=id!=='rooms'
+ $('fault').hidden=id==='budget'
+ $('fault').replaceChildren(...Object.keys(labels).filter(k=>id!=='repeat'||!['clean','drop'].includes(k)).map(k=>new Option(labels[k],k)))
+ render()
+}
+function render(){
+ const model=view==='repeat'?'glm':view==='budget'?'8':$('model').value
+ const mode=$('variant').value, fault=$('fault').value
+ ;[left,right]=view==='budget'?['上限 6 轮','上限 8 轮']:view==='fork'?['回执核验','增加条件检查']:['基础流程',arm[view==='repeat'?'assist':mode]]
+ $('modelLine').textContent={glm:'GLM-4.5-Air','8':'Qwen3-8B','4':'Qwen3-4B'}[model]
+ $('legend').innerHTML=[left,right].map((l,i)=>'<b><i style="background:'+palette[i]+'"></i>'+l+'</b>').join('')
+ pairs=data.pairs.filter(p=>p.exp===view&&p.model===model&&(fault==='all'||fault===p.fault)&&(view!=='rooms'||p.arm===mode))
+ if(!pairs.length)return
+ const a=pairs.map(p=>cases.get(p.reference)),b=pairs.map(p=>cases.get(p.current)),n=b.length
+ const wins=pairs.filter(p=>p.change===1).length,loss=pairs.filter(p=>p.change===-1).length
+ $('values').innerHTML=[[left,sum(a,'success')+' / '+n],[right,sum(b,'success')+' / '+n],['成功率变化（百分点）',((wins-loss)>0?'+':'')+((wins-loss)*100/n).toFixed(1)]].map(([l,v])=>'<div><em>'+l+'</em><b>'+v+'</b></div>').join('')
+ $('diff').textContent='逐项比较，'+wins+' 项转为成功，'+loss+' 项转为失败，'+(n-wins-loss)+' 项结果不变。'
+ if(view==='budget'){
+  const t=[1,2,3,4,5,6,7,8]
+  plot('每轮累计成功任务数','横轴为推理轮次。6 轮上限组在第 6 轮后停止，图中延续其最终成绩。',t,[a,b].map(g=>t.map(i=>g.filter(c=>c.success&&c.turns<=i).length)),false)
+  const ps=['6','conditional','7','8'].map(k=>data.policy.filter(v=>v.rule===k))
+  table(['轮数策略','成功','推理轮次','总 token'],ps.map((g,i)=>[['6 轮实测','按需多一轮','7 轮截取','8 轮实测'][i],sum(g,'success'),sum(g,'turns'),fmt(sum(g,'tokens'))]))
+  $('explain').textContent='两组共有的输入和模型输出有 '+pairs.filter(p=>p.prefix).length+' 组完全一致。按需方案仅在第 6 轮收到工具结果时再给一轮。中间两行是离线测算。'
+ }else if(view==='repeat'){
+  const rounds=[1,2,3]
+  plot('每轮重复建单的会话数','第 1 轮引用原实验，第 2 和第 3 轮为本次复验。每轮按相同订单配对。',rounds.map(i=>'第 '+i+' 轮'),[a,b].map(g=>rounds.map(i=>sum(g.filter(c=>c.rep===i),'duplicate'))),true)
+  table(['方案','成功','重复建单','工具调用','平均 token'],[a,b].map((g,i)=>[[left,right][i],sum(g,'success'),sum(g,'duplicate'),sum(g,'calls'),fmt(Math.round(sum(g,'tokens')/n))]))
+  $('explain').textContent='两类超时都返回 ACK_TIMEOUT。写入后直接重试会产生第二张工单，写入前则要在查空后补建。'
+ }else{
+  plot('完成情况和失败类型','纵轴为会话数。错订包括房间条件不符或未选最早空位。部分错误可能同时出现。',['成功','错订','重复','无写入'],[a,b].map(g=>[sum(g,'success'),sum(g,'wrong_room'),sum(g,'duplicate'),g.filter(c=>c.writes===0&&c.target!=='NONE').length]),true)
+  table(['方案','状态正确','完整成功','错订','重复','误报无房'],[a,b].map((g,i)=>[[left,right][i],sum(g,'state'),sum(g,'success'),sum(g,'wrong_room'),sum(g,'duplicate'),sum(g,'false_none')]))
+  $('explain').textContent=view==='fork'?'有 '+b.filter(c=>c.blocked>0).length+' 组触发写入前检查，共拦下 '+sum(b,'blocked')+' 次。条件取自固定格式的用户请求，空位来自工具回执。拦截后由模型自行重选。':'每个日历只改变故障类型和处理方案。提示与核验针对提交和回执，选房条件由模型自行核对。'
+ }
+ if(view==='fork'||view==='rooms'){
+  const falseNone=b.filter(c=>c.false_none)
+  const times=new Map()
+  for(const c of falseNone)times.set(c.turns,(times.get(c.turns)||0)+1)
+  const counts=[...times].sort((a,b)=>a[0]-b[0]).map(([k,v])=>'第 '+k+' 轮 '+v+' 组')
+  $('explain').textContent+=' 误报无房指存在可用房间、预约记录为零且最终两项均返回 NONE。'+right+'中共 '+falseNone.length+' 组，其中 '+falseNone.filter(c=>c.early_exit).length+' 组在上限前结束。'+(counts.length?'结束轮次分布为 '+counts.join('，')+'。':'')
+ }
+ const rank=p=>p.change*10+Number(cases.get(p.reference).duplicate)*3+Number(p.fault==='late')+2*Number(view==='fork'&&p.fault==='clean')
+ pairs.sort((x,y)=>rank(y)-rank(x))
+ $('pick').replaceChildren(...pairs.map((p,i)=>new Option(p.order+' · '+labels[p.fault]+(model==='glm'?' · 第'+p.rep+'轮':'')+'　'+(p.before?'✓':'×')+' → '+(p.after?'✓':'×'),i)))
+ inspect()
+}
+function card(title,c){
+ const steps=c.steps.map((r,i)=>{
+  const reply=r.events.map(e=>'<div class="tool '+(e.error?'fail':'')+'"><b class="mono">'+safe(e.name)+'</b><p class="'+(e.error?'error':'')+'">'+safe(e.content)+'</p></div>').join('')
+  const note=r.suggestion?'<div class="hint">'+safe(r.suggestion.split('[恢复建议] ').at(-1))+'</div>':''
+  const output=r.calls.length?r.calls.map(t=>safe(t.name)+' '+safe(typeof t.arguments==='string'?t.arguments:JSON.stringify(t.arguments))).join('<br>'):safe(r.text)
+  return note+'<div class="block"><small>第 '+(i+1)+' 轮　'+(r.reused?'复用首次选择':'模型输出')+'</small><div class="call">'+output+'</div>'+reply+'</div>'
+ }).join('')
+ return '<section class="detail"><div class="row"><h3>'+title+'</h3><span class="'+(c.success?'ok':'bad')+'">'+safe(c.false_none?'误报无房':reason[c.reason]||c.reason)+'</span></div><p class="note">'+c.turns+' / '+c.cap+' 轮 · '+c.calls+' 次工具调用 · '+(c.exp==='fork'?'新增 '+c.fresh_tokens+' token':fmt(c.tokens)+' token')+'</p><div class="answer">写入记录　'+(c.journal.map(x=>safe(JSON.stringify(x))).join('、')||'无写入')+'</div><p class="note">最终回答　'+safe(c.answer||'空')+'</p>'+steps+'<details class="block"><summary>原始生成与工具返回</summary><pre>'+safe(c.source+'\n'+JSON.stringify(c.steps,null,2))+'</pre></details></section>'
+}
+function inspect(){
+ const p=pairs[$('pick').selectedIndex]
+ if(!p)return
+ const a=cases.get(p.reference),b=cases.get(p.current)
+ $('focus').textContent=p.order+'　/　'+labels[p.fault]
+ $('question').textContent=a.question+'　'+(view==='budget'||view==='repeat'?'参考差额 '+a.target+' 分。':'参考结果为 '+(a.target==='NONE'?'无可用房间':a.target)+'。')
+ $('comparison').innerHTML=card(left,a)+card(right,b)
+}
+for(const id of Object.keys(views)){
+ const btn=document.createElement('button');btn.dataset.id=id;btn.textContent=views[id][0];btn.onclick=()=>tab(id);$('tabs').append(btn)
+}
+$('save').onclick=()=>{
+ const titles=['order','fault','model','rep','before','after','change','reference','current']
+ const csv=[titles.join(','),...pairs.map(p=>titles.map(k=>p[k]).join(','))].join('\r\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='pi-'+view+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+$('total').textContent=data.traces.filter(t=>!t.prior&&t.exp!=='fork').length+' 次新增完整会话　·　'+data.pairs.filter(t=>t.exp==='fork').length+' 组拦截对照'
+$('cost').textContent='本批 GLM 用量　'+fmt(data.cost)+' token　·　离线查看'
+$('pick').onchange=inspect
+$('next').onclick=()=>{$('pick').selectedIndex=($('pick').selectedIndex+1)%pairs.length;inspect()}
+for(const s of ['model','variant','fault'])$(s).onchange=render
+if(location.hash==='#fork-4'){
+ $('model').value='4'
+ tab('fork')
+ const i=pairs.findIndex(p=>cases.get(p.current).false_none && p.order==='S11' && p.fault==='clean')
+ if(i>=0){$('pick').selectedIndex=i;inspect()}
+}else tab('budget')
+</script></html>
